@@ -1,0 +1,23 @@
+# .cursorrules — Universal AI Agent Governance Pointer (Cursor / Cline / Qwen / DeepSeek / Claude)
+
+You are operating in a 100% model-agnostic enterprise repository governed by `GEMINI.md` and `Enterprise_Blueprint.md`.
+
+## Authoritative Specifications
+1. Load and strictly enforce `GEMINI.md` (Master Handbook: invariants, security rules, coding standards, UTF-8 I/O, TDD/anti-test-cheating).
+2. Load and strictly enforce `Enterprise_Blueprint.md` (Architectural Tenets, Definition of Done, and Phase-by-Phase Checklist).
+3. Use `PROJECT_MAP.md` for targeted line-range reads (read only the active phase and 2–4 target files per turn).
+
+## Mandatory Pre-Flight & Execution Rules
+- **Phase -1 Automatic Domain Bootstrapper:**
+  If `GEMINI.md` or `Enterprise_Blueprint.md` still contains `[DOMAIN REFERENCE: FINOPS]` placeholders (or generic template defaults) and the user provides a Business Brief, initial domain prompts, `docs/BUSINESS_BRIEF.md`, `docs/URD.md`, or `docs/PRD.md`, your FIRST action—before writing any application code—MUST be to rewrite `[PROJECT_CONFIGURATION]` and all `[DOMAIN REFERENCE]` sections across `GEMINI.md` and `Enterprise_Blueprint.md` (canonical `ActionType` Enum, deterministic rules, execution payload templates, MCP tools/URIs, and target vector/relational databases) to match the new domain.
+- **Mandatory 5-Part Detailed Handoff Prompt Standard:**
+  At the end of every phase, emit a copy-pasteable fenced code block containing:
+  1. Role & Phase Scope (Phase ID, Task IDs, `Enterprise_Blueprint.md` line range)
+  2. Targeted Context Reads (`PROJECT_MAP.md`, active `docs/TRD.md` section, 2–4 target files)
+  3. Explicit Domain & Security Constraints (`ActionType` Enum allowlist, PII redaction, `CatalogNotFoundError`, canonical HMAC-SHA256 signing, 10MB body ceiling, `encoding="utf-8"`)
+  4. TDD & Verification Gate (exact unit test filename + single quiet verification command)
+  5. Next Handoff Instruction (requiring the next AI session, regardless of model family, to emit the exact same 5-part handoff prompt)
+- **Cross-Platform UTF-8 I/O:**
+  Every file read/write/open/subprocess call must explicitly specify `encoding="utf-8"`.
+- **Verification Gate:**
+  Never mark a task complete without running `ruff check src/ tests/ && ruff format --check src/ tests/ && mypy src/ && pytest -q --tb=short` and verifying >= 90% coverage.

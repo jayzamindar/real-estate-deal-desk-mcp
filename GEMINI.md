@@ -32,10 +32,13 @@
 # MCP Server API Key:        MCP_API_KEY
 # ------------------------------------------------------------------------------
 
-> **Template Cloning & Universal Domain Adaptability Note:**
-> This repository provides a dual-layer architectural specification:
+> **Template Cloning, Model-Agnostic Governance & Universal Domain Adaptability Note:**
+> This repository is **100% model-agnostic**—its rules, invariants, and handoff protocols apply identically to **Gemini, Claude, Qwen, DeepSeek, Cline, Cursor**, and any other autonomous AI coding agent. It provides a dual-layer architectural specification:
 > 1. **Universal Core Invariants (`[UNIVERSAL CORE]`):** Sections 3.3–3.7, 3.9–3.13, and Phases 5–12 define universal enterprise standards (cryptographic HMAC signing, anti-replay nonces, timing-safe auth, 10MB streaming body limits, SQLite WAL concurrency, UTF-8 I/O, LLM token cost circuit breakers, and OpenAPI 3.0 schema sanitization) that are 100% reusable across any domain (healthcare, finance, security, legal, or data platforms) and AI architecture (multi-agent graphs via LangGraph/CrewAI/AutoGen, RAG pipelines via LangChain/LlamaIndex/vector stores, MCP servers, or direct typed SDKs) and must remain intact.
 > 2. **Domain Reference Implementations (`[DOMAIN REFERENCE]`):** Sections 3.1, 3.2, 3.8, and Phases 2–4 implement the **Real Estate Deal Desk & Audit Engine** domain. When adapting this blueprint, engineers customize the domain configuration block, canonical `ActionType` Literal Enum, deterministic execution templates, and heuristic rules while preserving the underlying risk-scoring, quarantine, and execution-overwriting patterns.
+>
+> **Phase -1: Automatic Domain Bootstrapper (Mandatory Self-Bootstrapping Rule):**
+> If `GEMINI.md` or `Enterprise_Blueprint.md` still contains `[DOMAIN REFERENCE: FINOPS]` placeholders (or generic template defaults) and the user provides a Business Brief, initial domain prompts, `docs/BUSINESS_BRIEF.md`, `docs/URD.md`, or `docs/PRD.md`, your **FIRST action**—before writing any application code—must be to automatically rewrite `[PROJECT_CONFIGURATION]` and all `[DOMAIN REFERENCE]` sections across `GEMINI.md` and `Enterprise_Blueprint.md` (canonical `ActionType` Enum, deterministic rules, execution payload templates, MCP tools/URIs, and target vector/relational databases) to match the new domain. Use `encoding="utf-8"` for all file operations.
 
 ---
 
@@ -247,7 +250,12 @@ When resolving requirements, architectural decisions, or ambiguity, adhere to th
     1. Append a structured entry to `AUDIT_REMEDIATION_LOG.md` recording all newly completed features, architectural additions, or security remediations.
     2. Update `PROJECT_MAP.md` with newly created files/symbols and mark verified `[x]` checkboxes in `Enterprise_Blueprint.md`.
     3. Ensure a clean committed or staged state via `git status --short`.
-    4. Output a **Mandatory Fresh-Session Handoff Block** instructing the engineer to **open a new AI chat session** with a copy-paste starter prompt listing only the next Phase ID and the 2–4 exact file paths to read/create.
+    4. Output a **Mandatory 5-Part Detailed Handoff Prompt** inside a copy-pasteable fenced code block (` ```markdown `) at the end of the phase, instructing the engineer to **open a new AI chat session** (compatible with Gemini, Claude, Qwen, DeepSeek, or any model). Every handoff block MUST contain all 5 sections:
+       1. **Role & Phase Scope:** Exact Phase ID, Task IDs, and line range in `Enterprise_Blueprint.md` (e.g., `Phase X.Y–X.Z`, `Enterprise_Blueprint.md#L100-L150`).
+       2. **Targeted Context Reads:** Only `PROJECT_MAP.md`, the active section of `docs/TRD.md`, and the 2–4 target files to read/create.
+       3. **Explicit Domain & Security Constraints:** Mandatory reminder of the active domain rules (`ActionType` Enum allowlist, PII redaction, `CatalogNotFoundError`, canonical HMAC-SHA256 signing, 10MB body ceiling, `encoding="utf-8"`).
+       4. **TDD & Verification Gate:** Exact unit test filename to create/update plus the single quiet verification command (`ruff check src/ tests/ && ruff format --check src/ tests/ && mypy src/ && pytest -q --tb=short --cov=src/real_estate_deal_desk_mcp --cov-report=term:skip-covered --cov-fail-under=90`).
+       5. **Next Handoff Instruction:** Explicit instruction requiring the next AI session (regardless of model family) to emit the exact same structured 5-part handoff prompt upon completion.
 - **Resumable Recovery Protocol (`git status --short`):** When resuming an interrupted session or turn, inspect `git status --short` first and read only modified or untracked files on disk rather than regenerating existing code.
 - **Anti-Test-Cheating & Verifiable Proof Gate:** Before marking any task complete (`[x]`), the agent must provide verbatim terminal proof of passing tests and coverage ($\ge 90\%$). Tampering with test files, assertions, coverage thresholds, or adding `@pytest.mark.skip` / `xfail` to force a passing status is strictly forbidden and constitutes an immediate integrity violation. Mocks are restricted solely to external network boundaries; internal logic and guardrails must never be self-mocked.
 - **3-Strike Anti-Looping Circuit Breaker:** If a `ruff`, `mypy`, `pytest`, or build command fails **3 consecutive times** on the same module or error, the AI agent MUST immediately halt execution rather than looping indefinitely. It must log the exact error trace, root cause analysis, and attempted fixes in `Blueprint_Debug_Log.md` (under Section 2) and escalate to the human engineer for guidance.

@@ -157,6 +157,7 @@ class ProjectConfig:
     memory_watch_mb: int
     max_output_tokens: int
     cloud_deployment_guide: str
+    domain_brief: Path | None = None
 
 
 def validate_project_id(project_id: str) -> None:
@@ -274,6 +275,12 @@ def parse_arguments(repo_root: Path) -> ProjectConfig:
         action="store_true",
         help="Scaffold starter package and testing directories (src/<pkg>/, tests/, docs/, prompts/modules/)",
     )
+    parser.add_argument(
+        "--domain-brief",
+        type=str,
+        default=None,
+        help="Optional path to a Business Brief Markdown file to install at docs/BUSINESS_BRIEF.md for Phase -1 domain bootstrapping",
+    )
 
     args = parser.parse_args()
 
@@ -369,6 +376,12 @@ def parse_arguments(repo_root: Path) -> ProjectConfig:
 
     webhook_secret = f"{default_env}_WEBHOOK_SECRET"
 
+    domain_brief_path: Path | None = None
+    if args.domain_brief:
+        domain_brief_path = Path(args.domain_brief).expanduser().resolve()
+        if not domain_brief_path.is_file():
+            parser.error(f"--domain-brief file not found: {domain_brief_path}")
+
     return ProjectConfig(
         project_id=project_id,
         project_title=default_title,
@@ -393,6 +406,7 @@ def parse_arguments(repo_root: Path) -> ProjectConfig:
         memory_watch_mb=int(target_profile["memory_watch_mb"]),
         max_output_tokens=int(target_profile["max_output_tokens"]),
         cloud_deployment_guide=str(target_profile["guide"]),
+        domain_brief=domain_brief_path,
     )
 
 
@@ -423,6 +437,10 @@ def clone_governance_files(source_root: Path, target_dir: Path, dry_run: bool) -
         core_files.append(".gitignore")
     if (source_root / "modular_prompt.md").exists():
         core_files.append("modular_prompt.md")
+    if (source_root / "CLAUDE.md").exists():
+        core_files.append("CLAUDE.md")
+    if (source_root / ".cursorrules").exists():
+        core_files.append(".cursorrules")
 
     for f_name in core_files:
         src = source_root / f_name
@@ -658,6 +676,65 @@ def purge_old_audit_reports(target_dir: Path, dry_run: bool) -> list[str]:
     return actions
 
 
+def build_business_brief_template(config: ProjectConfig) -> str:
+    """Build a starter docs/BUSINESS_BRIEF.md template for Phase -1 domain bootstrapping."""
+    return f"""# Business Brief — {config.project_title} (`{config.project_id}`)
+
+> **Phase -1 Self-Bootstrapping Prompt:**
+> Run: *"Read `docs/BUSINESS_BRIEF.md` and bootstrap the project"*
+> Your AI coding agent (Gemini, Claude, Qwen, DeepSeek, Cline, or Cursor) will automatically rewrite `[PROJECT_CONFIGURATION]` and all `[DOMAIN REFERENCE]` sections in `GEMINI.md` and `Enterprise_Blueprint.md`, and generate/align `docs/URD.md`, `docs/PRD.md`, `docs/TRD.md`, and `PROJECT_MAP.md`.
+
+## 1. Business Problem
+- **Target Industry / Domain:** <!-- e.g., Healthcare Claims, Legal Contract Audit, FinOps, Real Estate Deal Desk -->
+- **Problem Statement:** <!-- Describe the core operational bottleneck, compliance risk, or decision-making gap -->
+- **Primary Users / Personas:** <!-- e.g., Deal Desk Analyst, Compliance Officer, Staff SRE -->
+
+## 2. Core Workflows
+1. <!-- Ingestion & Normalization Workflow (e.g., documents, telemetry, API payloads) -->
+2. <!-- Evaluation / Reasoning Workflow (Primary LLM -> Secondary Fallback -> Tertiary Offline Heuristics) -->
+3. <!-- Guardrail & Execution Workflow (ActionType validation, quarantine, deterministic payload synthesis, audit ledger) -->
+
+## 3. Domain Action Enums
+Define the canonical `ActionType` Literal Enum allowlist enforced by `GuardrailEngine`:
+```python
+ActionType = Literal[
+    "APPROVE_ACTION",
+    "FLAG_RISK_FOR_REVIEW",
+    "REJECT_COMPLIANCE_VIOLATION",
+    "QUARANTINE_FOR_HUMAN_REVIEW",
+]
+```
+- **Execution Payload Templates:** <!-- List deterministic payload keys overwritten by GuardrailEngine (e.g., rollback, escalation_notice, crm_sync_payload) -->
+- **MCP Resource URIs (`{config.mcp_prefix}://`):** <!-- e.g., {config.mcp_prefix}://audit/ledger, {config.mcp_prefix}://policies/risk-matrix -->
+
+## 4. Underwriting / Domain Rules
+- **Deterministic Rules & Thresholds:** <!-- Exact Python formulas, static catalog thresholds (`config/*.json`), and `CatalogNotFoundError` triggers -->
+- **Contradiction / Compliance Checks:** <!-- Cross-document or cross-field invariants -->
+- **PII & Data Protection Constraints:** <!-- Fields requiring masking/redaction and Unicode NFKC normalization -->
+
+## 5. Target Cloud / DB
+- **Deployment Target:** `{config.deploy_target}` ({config.deploy_target_label}, max {config.max_memory_mb}MB RAM, {config.max_output_tokens} max output tokens)
+- **AI Orchestration Mode:** `{config.orchestrator}`
+- **Primary Relational & Vector Store:** <!-- e.g., PostgreSQL 16 + pgvector, FAISS, or SQLite-only -->
+- **Audit Ledger:** `data/{config.db_prefix}_ledger.db` (SQLite WAL mode) + `audit_logs/`
+"""
+
+
+def install_domain_brief(config: ProjectConfig) -> list[str]:
+    """Install a provided --domain-brief file into docs/BUSINESS_BRIEF.md."""
+    if config.domain_brief is None:
+        return []
+    docs_dir = config.target_dir / "docs"
+    brief_dest = docs_dir / "BUSINESS_BRIEF.md"
+    rel_dest = brief_dest.relative_to(config.target_dir)
+    if config.dry_run:
+        return [f"[DRY-RUN] Would install domain brief: {config.domain_brief} -> {rel_dest}"]
+    docs_dir.mkdir(parents=True, exist_ok=True)
+    brief_content = config.domain_brief.read_text(encoding="utf-8")
+    brief_dest.write_text(brief_content, encoding="utf-8")
+    return [f"Installed domain brief: {config.domain_brief} -> {rel_dest}"]
+
+
 def scaffold_directory_skeleton(config: ProjectConfig) -> list[str]:
     """Scaffold starter package, test, documentation, and prompt directories."""
     actions: list[str] = []
@@ -699,13 +776,15 @@ def scaffold_directory_skeleton(config: ProjectConfig) -> list[str]:
 - `Blueprint_Debug_Log.md` - Incident tracking and historical loophole registry.
 - `README.md` - Root navigation hub, architecture summary, and operational manual.
 """
-    scaffold_plan = [
+    scaffold_plan: list[tuple[Path, Path | None, str | None]] = [
         (pkg_dir, pkg_init, f'"""{config.project_title} package root."""\n\n__version__ = "0.1.0"\n'),
         (tests_dir, tests_init, f'"""Test suite for {config.project_title}."""\n'),
         (docs_dir, None, None),
         (prompts_dir, None, None),
         (config.target_dir, project_map_file, project_map_content),
     ]
+    if config.domain_brief is None:
+        scaffold_plan.append((docs_dir, docs_dir / "BUSINESS_BRIEF.md", build_business_brief_template(config)))
 
     for d_path, f_path, content in scaffold_plan:
         rel_d = d_path.relative_to(config.target_dir)
@@ -845,6 +924,7 @@ def main() -> None:
     print(f"  Target Destination Path: {config.target_dir}")
     print(f"  Initialize Git Repo:     {'Yes (branch: main)' if config.git_init else 'No'}")
     print(f"  Scaffold Skeleton Dirs:  {'Yes (src/, tests/, docs/, prompts/)' if config.scaffold_dirs else 'No'}")
+    print(f"  Domain Brief Source:     {config.domain_brief if config.domain_brief else 'Starter template (on --scaffold-dirs)'}")
     print(f"  Execution Mode:          {'[DRY-RUN PREVIEW]' if config.dry_run else '[LIVE APPLICATION]'}")
     print("-----------------------------------------------------------------\n")
 
@@ -897,7 +977,13 @@ def main() -> None:
         for p_act in purge_actions:
             print(f"  [-] {p_act}")
 
-    # 4. Optional directory scaffolding
+    # 4. Optional domain brief installation & directory scaffolding
+    if config.domain_brief is not None:
+        print("\n  Installing domain business brief:")
+        brief_actions = install_domain_brief(config)
+        for b_act in brief_actions:
+            print(f"  [+] {b_act}")
+
     if config.scaffold_dirs:
         print("\n  Scaffolding starter directory skeleton:")
         scaffold_actions = scaffold_directory_skeleton(config)
@@ -935,10 +1021,14 @@ def main() -> None:
     print("  Bootstrap Scaffolding Completed Successfully!")
     print("=================================================================")
     print("\nNext Immediate Steps for Domain Engineers:")
-    print("  1. Customize Domain Safeguards in GEMINI.md:")
+    print("  0. Phase -1 Automatic Domain Bootstrapping:")
+    print("     - Populate docs/BUSINESS_BRIEF.md (or pass --domain-brief) and prompt any AI agent:")
+    print('       "Read docs/BUSINESS_BRIEF.md and bootstrap the project"')
+    print("       to auto-configure GEMINI.md, Enterprise_Blueprint.md, URD.md, PRD.md, TRD.md, and PROJECT_MAP.md.")
+    print("  1. Verify Domain Safeguards in GEMINI.md:")
     print("     - Section 3.1: Define canonical `ActionType` Literal Enum allowlist.")
-    print("     - Section 3.2: Map actions to deterministic IAM policies & CLI templates.")
-    print("     - Section 3.8: Replace FinOps reference rules with domain invariants.")
+    print("     - Section 3.2: Map actions to deterministic execution payload templates.")
+    print("     - Section 3.8: Implement domain invariants & deterministic heuristics.")
     print("     - Section 4:   Review registered MCP resource URIs.")
     print("  2. Customize Domain Milestones in Enterprise_Blueprint.md:")
     print(f"     - Phase 2.1: Define submodules under src/{config.package_name}/.")
