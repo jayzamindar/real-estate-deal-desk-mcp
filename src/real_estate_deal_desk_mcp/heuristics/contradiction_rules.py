@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from real_estate_deal_desk_mcp.guardrails.rollback import synthesize_rollback_steps
 from real_estate_deal_desk_mcp.models.deal_packet import DealPacket
+from real_estate_deal_desk_mcp.models.enums import normalize_identifier
 from real_estate_deal_desk_mcp.models.remediation import DealAction
 
 ROOF_AGE_DELTA_THRESHOLD_YEARS = 3.0
@@ -42,7 +43,9 @@ def detect_disclosure_contradictions(
         findings.append("Unpermitted work detected in inspection but omitted in disclosure.")
         citations.extend(["seller_disclosure.unpermitted_work", "home_inspection.unpermitted_work"])
 
-    if packet.deal_type == "investment" and (hoa.rental_ban or hoa.short_term_rental_ban):
+    if normalize_identifier(packet.deal_type) == "investment" and (
+        hoa.rental_ban or hoa.short_term_rental_ban
+    ):
         findings.append("HOA bylaws prohibit rental/short-term rental for an investment deal.")
         citations.append("hoa_bylaws.rental_restrictions")
 
@@ -52,7 +55,7 @@ def detect_disclosure_contradictions(
     return [
         DealAction(
             action_type="FLAG_DISCLOSURE_CONTRADICTION",
-            risk_score=3,
+            risk_score=4,
             rationale=" ".join(findings),
             citations=citations,
             mitigations=[

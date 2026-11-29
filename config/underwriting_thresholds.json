@@ -1,0 +1,6 @@
+{
+  "min_cap_rate_pct": 5.5,
+  "min_cash_on_cash_pct": 7.0,
+  "max_roof_age_delta_years": 3,
+  "high_risk_fema_zones": ["AE", "VE"]
+}

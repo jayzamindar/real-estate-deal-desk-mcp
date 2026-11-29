@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from real_estate_deal_desk_mcp.models.enums import ActionType, normalize_identifier
+from real_estate_deal_desk_mcp.models.enums import (
+    ACTION_TYPE_ALLOWLIST,
+    ActionType,
+    normalize_identifier,
+)
 
 _ROLLBACK_TEMPLATES: dict[ActionType, list[str]] = {
     "APPROVE_DEAL_BRIEF": [
@@ -32,6 +36,8 @@ _ROLLBACK_TEMPLATES: dict[ActionType, list[str]] = {
 
 def synthesize_rollback_steps(action_type: ActionType) -> list[str]:
     """Return deterministic rollback steps for an allowlisted ActionType."""
+    if action_type not in ACTION_TYPE_ALLOWLIST:
+        raise ValueError(f"Unallowlisted action_type: {action_type!r}")
     return list(_ROLLBACK_TEMPLATES[action_type])
 
 
@@ -40,6 +46,8 @@ def build_rollback_payload(deal_id: str, action_type: ActionType) -> dict[str, A
     normalized_id = normalize_identifier(deal_id)
     if not normalized_id:
         raise ValueError("deal_id must be a non-empty identifier.")
+    if action_type not in ACTION_TYPE_ALLOWLIST:
+        raise ValueError(f"Unallowlisted action_type: {action_type!r}")
     return {
         "deal_id": normalized_id,
         "action_type": action_type,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 from real_estate_deal_desk_mcp.guardrails.rollback import synthesize_rollback_steps
@@ -13,6 +14,7 @@ from real_estate_deal_desk_mcp.heuristics.geo_compliance import evaluate_flood_z
 from real_estate_deal_desk_mcp.heuristics.underwriting import (
     UnderwritingThresholds,
     compute_underwriting_metrics,
+    load_thresholds_with_fallback,
 )
 from real_estate_deal_desk_mcp.models.deal_packet import DealPacket
 from real_estate_deal_desk_mcp.models.remediation import DealAction, DealBriefPlan
@@ -21,8 +23,31 @@ from real_estate_deal_desk_mcp.models.remediation import DealAction, DealBriefPl
 class DeterministicHeuristicsEngine:
     """100% offline deterministic underwriting, contradiction, and FEMA compliance engine."""
 
-    def __init__(self, thresholds: UnderwritingThresholds | None = None) -> None:
-        self._thresholds = thresholds or UnderwritingThresholds()
+    def __init__(
+        self,
+        thresholds: UnderwritingThresholds | None = None,
+        catalog_path: Path | None = None,
+    ) -> None:
+        if thresholds is not None:
+            self._thresholds = thresholds
+            self._used_fallback_thresholds = False
+        elif catalog_path is not None:
+            self._thresholds, self._used_fallback_thresholds = load_thresholds_with_fallback(
+                catalog_path
+            )
+        else:
+            self._thresholds = UnderwritingThresholds()
+            self._used_fallback_thresholds = False
+
+    @property
+    def thresholds(self) -> UnderwritingThresholds:
+        """Return the active underwriting thresholds."""
+        return self._thresholds
+
+    @property
+    def used_fallback_thresholds(self) -> bool:
+        """Return True if catalog loading failed and offline fallback thresholds were used."""
+        return self._used_fallback_thresholds
 
     def evaluate(
         self,
@@ -57,7 +82,9 @@ class DeterministicHeuristicsEngine:
                 packet, max_roof_delta=self._thresholds.max_roof_age_delta_years
             )
         )
-        actions.extend(evaluate_flood_zone_risk(packet))
+        actions.extend(
+            evaluate_flood_zone_risk(packet, high_risk_zones=self._thresholds.high_risk_fema_zones)
+        )
 
         if not actions:
             actions.append(

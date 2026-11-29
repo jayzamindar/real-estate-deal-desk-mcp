@@ -14,7 +14,7 @@
 - `docs/PRD.md` - Functional specs (FS-1..FS-8), underwriting/FEMA rules, KPIs.
 - `docs/TRD.md` - `pgvector` + SQLite WAL trade-offs, Pydantic/MCP contracts, NFRs.
 - `docs/ARCHITECTURE.md` - C4 container & sequence diagrams, subsystem boundaries.
-- `pyproject.toml` / `requirements.lock` / `.env.example` - PEP 517/621 packaging, pinned deps, env template.
+- `pyproject.toml` / `requirements.lock` / `.env.example` / `config/underwriting_thresholds.json` - Packaging, deps, env, thresholds catalog.
 - `modular_prompt.md` & `prompts/modules/` - Hierarchical PromptOps registry and domain prompt modules.
 
 ## Core Package Layout (`src/real_estate_deal_desk_mcp/`)
@@ -31,7 +31,8 @@
 
 ## Test Suite Layout (`tests/`)
 - `test_schemas.py` - Pydantic v2 contracts and `ActionType` Enum allowlist.
-- `test_heuristics.py` - Cap Rate, CoC, roof/water/HOA contradictions, FEMA AE/VE.
+- `test_heuristics.py` - Cap Rate, CoC, roof/water/HOA contradictions, FEMA AE/VE, catalog fallback.
+- `test_guardrails.py` - Quarantine, PII masking, execution overwrite, canonical HMAC, idempotency, dry-run.
 - `test_reasoner.py` - Gemini `thinkingBudget`, `responseSchema`, OpenRouter cascade.
 - `test_mcp.py` - `stdio` & `/v1/sse` transports, 10MB streaming limit, auth.
 - `test_ledger.py` - SQLite WAL MVCC read-bypass, migrations, JSONL rotation.

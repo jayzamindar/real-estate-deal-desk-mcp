@@ -17,9 +17,9 @@ def validate_and_quarantine(action: DealAction) -> DealAction:
             update={"quarantined": True, "quarantine_reason": INVALID_ACTION_REASON}
         )
 
-    if action.risk_score >= HIGH_RISK_THRESHOLD and (
-        not action.mitigations or not action.rollback_steps
-    ):
+    has_mitigations = any(item.strip() for item in action.mitigations)
+    has_rollback = any(item.strip() for item in action.rollback_steps)
+    if action.risk_score >= HIGH_RISK_THRESHOLD and (not has_mitigations or not has_rollback):
         return action.model_copy(
             update={"quarantined": True, "quarantine_reason": MISSING_ROLLBACK_REASON}
         )

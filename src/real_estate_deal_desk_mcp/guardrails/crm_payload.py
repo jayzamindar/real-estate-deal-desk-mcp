@@ -5,11 +5,19 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from real_estate_deal_desk_mcp.models.enums import ActionType, normalize_identifier
+from real_estate_deal_desk_mcp.models.enums import (
+    ACTION_TYPE_ALLOWLIST,
+    ActionType,
+    normalize_identifier,
+)
 
 _SSN_PATTERN = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
 _EMAIL_PATTERN = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _PHONE_PATTERN = re.compile(r"\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b")
+_LABELED_BANK_ACCOUNT_PATTERN = re.compile(
+    r"(?i)\b(?:acct|account|routing|aba|iban)[\s#:=-]*[A-Z0-9-]{4,20}\b"
+)
+_RAW_BANK_ACCOUNT_PATTERN = re.compile(r"\b\d{8,17}\b")
 
 _CRM_STAGE_MAP: dict[ActionType, str] = {
     "APPROVE_DEAL_BRIEF": "APPROVED_FOR_CLOSING",
@@ -21,10 +29,12 @@ _CRM_STAGE_MAP: dict[ActionType, str] = {
 
 
 def mask_pii(text: str) -> str:
-    """Redact SSNs, email addresses, and phone numbers from outbound notices."""
+    """Redact SSNs, bank/routing accounts, emails, and phone numbers from outbound notices."""
     masked = _SSN_PATTERN.sub("***-**-****", text)
     masked = _EMAIL_PATTERN.sub("[REDACTED_EMAIL]", masked)
-    return _PHONE_PATTERN.sub("[REDACTED_PHONE]", masked)
+    masked = _PHONE_PATTERN.sub("[REDACTED_PHONE]", masked)
+    masked = _LABELED_BANK_ACCOUNT_PATTERN.sub("[REDACTED_ACCOUNT]", masked)
+    return _RAW_BANK_ACCOUNT_PATTERN.sub("[REDACTED_ACCOUNT]", masked)
 
 
 def build_crm_sync_payload(
@@ -36,6 +46,8 @@ def build_crm_sync_payload(
     normalized_id = normalize_identifier(deal_id)
     if not normalized_id:
         raise ValueError("deal_id must be a non-empty identifier.")
+    if action_type not in ACTION_TYPE_ALLOWLIST:
+        raise ValueError(f"Unallowlisted action_type: {action_type!r}")
     stage = "QUARANTINED_BROKER_REVIEW" if quarantined else _CRM_STAGE_MAP[action_type]
     return {
         "deal_id": normalized_id,
@@ -57,6 +69,8 @@ def build_broker_escalation_notice(
     normalized_id = normalize_identifier(deal_id)
     if not normalized_id:
         raise ValueError("deal_id must be a non-empty identifier.")
+    if action_type not in ACTION_TYPE_ALLOWLIST:
+        raise ValueError(f"Unallowlisted action_type: {action_type!r}")
     return {
         "deal_id": normalized_id,
         "action_type": action_type,

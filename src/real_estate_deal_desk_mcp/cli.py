@@ -31,12 +31,16 @@ def audit_command(packet_path: Path, dry_run: bool) -> None:
     settings = get_settings()
     raw = packet_path.read_text(encoding="utf-8")
     packet = DealPacket.model_validate(json.loads(raw))
-    engine = DeterministicHeuristicsEngine()
+    engine = DeterministicHeuristicsEngine(catalog_path=settings.underwriting_thresholds_path)
     plan = engine.evaluate(packet)
-    guardrails = GuardrailEngine(settings.plan_signing_secret or "dev-signing-secret")
-    signed = guardrails.apply(plan)
+    guardrails = GuardrailEngine(
+        settings.plan_signing_secret or "dev-signing-secret",
+        environment=settings.environment,
+    )
+    signed = guardrails.apply(plan, dry_run=dry_run)
     output = signed.model_dump(mode="json")
     output["dry_run"] = dry_run
+    output["used_fallback_thresholds"] = engine.used_fallback_thresholds
     click.echo(json.dumps(output, indent=2, ensure_ascii=False))
 
 
