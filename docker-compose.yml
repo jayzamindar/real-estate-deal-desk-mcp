@@ -1,0 +1,58 @@
+services:
+  pgvector:
+    image: pgvector/pgvector:pg16
+    container_name: deal-desk-pgvector
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-real_estate_deal_desk}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgvector_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-real_estate_deal_desk}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  mcp-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: real-estate-deal-desk-mcp:latest
+    container_name: real-estate-deal-desk-mcp
+    restart: unless-stopped
+    mem_limit: 2048m
+    depends_on:
+      pgvector:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      REQUIRE_AUTH: ${REQUIRE_AUTH:-false}
+      PORT: ${PORT:-8080}
+      DB_PATH: /app/data/real_ledger.db
+      AUDIT_LOG_DIR: /app/audit_logs
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@pgvector:5432/${POSTGRES_DB:-real_estate_deal_desk}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL_NAME: ${GEMINI_MODEL_NAME:-gemini-3.8-flash-high}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      MCP_API_KEY: ${MCP_API_KEY:-}
+      PLAN_SIGNING_SECRET: ${PLAN_SIGNING_SECRET:-}
+      REAL_ESTATE_DEAL_DESK_MCP_WEBHOOK_SECRET: ${REAL_ESTATE_DEAL_DESK_MCP_WEBHOOK_SECRET:-}
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/app/data
+      - ./audit_logs:/app/audit_logs
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  pgvector_data:

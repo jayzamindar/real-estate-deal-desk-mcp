@@ -328,3 +328,40 @@ async def test_ram_watchdog_drops_gemini_and_routes_to_openrouter() -> None:
 
     assert gemini_called is False
     assert plan.engine_tier == "openrouter"
+
+
+def test_build_request_payload_with_rag_and_system_prompt() -> None:
+    settings = Settings(gemini_model_name="gemini-3.8-flash-high")
+    client = GeminiReasonerClient(settings)
+    payload = client.build_request_payload(
+        _sample_packet(),
+        rag_context="HOA prohibits short-term rentals.",
+        system_prompt="You are a strict real estate deal desk auditor.",
+    )
+    user_text = payload["contents"][0]["parts"][0]["text"]
+    assert "RAG_CONTEXT:" in user_text
+    assert "HOA prohibits short-term rentals." in user_text
+    assert payload["systemInstruction"]["parts"][0]["text"].startswith("You are a strict")
+
+
+def test_record_usage_and_extract_response_text_edge_cases() -> None:
+    settings = Settings()
+    client = GeminiReasonerClient(settings)
+    client._record_usage(
+        {
+            "usageMetadata": {
+                "promptTokenCount": 100,
+                "candidatesTokenCount": 50,
+                "thoughtsTokenCount": 25,
+            }
+        }
+    )
+    assert client.session_tokens_used == 175
+    assert client.daily_cost_usd > 0
+
+    with pytest.raises(ValueError, match="candidates"):
+        client._extract_response_text({})
+    with pytest.raises(ValueError, match="parts"):
+        client._extract_response_text({"candidates": [{"content": {}}]})
+    with pytest.raises(ValueError, match="empty text"):
+        client._extract_response_text({"candidates": [{"content": {"parts": [{"text": "  "}]}}]})

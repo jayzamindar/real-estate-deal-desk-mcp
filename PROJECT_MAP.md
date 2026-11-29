@@ -15,6 +15,7 @@
 - `docs/TRD.md` - `pgvector` + SQLite WAL trade-offs, Pydantic/MCP contracts, NFRs.
 - `docs/ARCHITECTURE.md` - C4 container & sequence diagrams, subsystem boundaries.
 - `pyproject.toml` / `requirements.lock` / `.env.example` / `config/underwriting_thresholds.json` - Packaging, deps, env, thresholds catalog.
+- `.github/workflows/ci.yml` / `Dockerfile` / `.dockerignore` / `docker-compose.yml` - CI gates & non-root container stack.
 - `modular_prompt.md` & `prompts/modules/` - Hierarchical PromptOps registry and domain prompt modules.
 
 ## Core Package Layout (`src/real_estate_deal_desk_mcp/`)
@@ -36,4 +37,5 @@
 - `test_reasoner.py` - Gemini `thinkingBudget`, `responseSchema`, OpenRouter cascade.
 - `test_mcp.py` - `stdio` & `/v1/sse` transports, 10MB streaming limit, auth.
 - `test_ledger.py` - SQLite WAL MVCC read-bypass, migrations, JSONL rotation.
+- `test_cli.py` - Click CLI (`--version`, `audit --dry-run`, `serve-stdio`, `serve-sse`).
 - `test_phase9_hardening.py` - Canonical HMAC-SHA256, 300s TTL, NFKC normalization.
