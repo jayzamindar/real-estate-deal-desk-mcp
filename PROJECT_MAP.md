@@ -12,7 +12,7 @@
 - `PROJECT_MAP.md` - Compact repository symbol and component index for targeted agent reads.
 - `init_project.py` - Zero-dependency project bootstrapper supporting universal frameworks (LangChain, LangGraph, LlamaIndex, CrewAI, AutoGen, Google ADK, direct SDKs), RAG, and MCP server templates.
 
-## Scaffold Target Layout (`src/{{PACKAGE_NAME}}/`)
+## Scaffold Target Layout (`src/real_estate_deal_desk_mcp/`)
 - `config.py` - Pydantic settings, model identifiers, memory/token thresholds, secrets.
 - `models/` - Pydantic v2 data contracts, ActionType Enum, telemetry, plans.
 - `guardrails/` - Safety scoring, quarantine patterns, deterministic IAM/rollback synthesis.
@@ -21,7 +21,7 @@
 - `ledger/` - SQLite WAL persistent audit store with per-operation FileLock.
 - `mcp/` - Dual-transport MCP server (stdio JSON-RPC & Starlette SSE).
 - `observability.py` - OpenTelemetry spans, metrics, and structured logging.
-- `cli.py` - Click console entrypoint commands (`{{PROJECT_ID}}`).
+- `cli.py` - Click console entrypoint commands (`real-estate-deal-desk-mcp`).
 
 ## Test Suite Layout (`tests/`)
 - `test_schemas.py` - Contract validation, ActionType enum allowlist tests.
