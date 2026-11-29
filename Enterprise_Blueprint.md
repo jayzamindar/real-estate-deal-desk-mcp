@@ -6,7 +6,7 @@
 **Lead Architect:** Principal Senior AI Systems Architect, Lead SRE & Staff Security Engineer  
 **Status:** Living Engineering Plan & Active Build Backlog (Unified Roadmap)  
 **Target Standard:** Tier-1 Enterprise Production Grade  
-**Runtime:** Python 3.13+ (PEP 517/621, Pydantic v2, FastAPI, SQLite WAL, Click CLI)  
+**Runtime:** Python 3.13+ (PEP 517/621, Pydantic v2, FastAPI, PostgreSQL 16 + `pgvector`, SQLite WAL, Click CLI)  
 
 ---
 
@@ -15,12 +15,12 @@
 Every phase in this blueprint must satisfy the following **Definition of Done (DoD)** before its tasks can be marked complete:
 
 1. **AI Framework Architecture & Governance Standard:** Optimized for Retrieval-Augmented Generation (RAG) and Model Context Protocol (MCP) servers using LangChain, LangGraph, LlamaIndex, CrewAI, AutoGen, or direct SDKs with vector stores (pgvector, FAISS, Chroma). Enforces bounded chunk ingestion (< 4,000 tokens/batch), citation/grounding verification, Pydantic v2 data contracts (extra='forbid', frozen=True), and deterministic GuardrailEngine tool execution. Supports multi-agent graphs (LangGraph, CrewAI, AutoGen), RAG pipelines (LangChain, LlamaIndex, pgvector, FAISS, Chroma), and Model Context Protocol (MCP) servers alongside direct SDKs. Core reasoning, routing, retrieval, and tool dispatch must use typed data contracts (`pydantic` v2 `extra="forbid", frozen=True`) with native JSON Schema constrained decoding (`responseSchema` with OpenAPI 3.0 sanitization). Enforce a strict **10MB incoming body-size ceiling** returning HTTP 413 Payload Too Large / JSON-RPC error on breach to protect container heap memory within 2048MB.
-2. **Deterministic Schema Compliance, Action Enums & Zero Hallucination (Code & Documentation):** 100% of inter-module data structures, telemetry inputs, execution payloads, and documentation references (`docs/*.md`, `README.md`) must be governed by strict zero-hallucination standards and Pydantic v2 models (`ConfigDict(extra="forbid", frozen=True)`). Proposed remediation actions must strictly map to the `ActionType` Enum (`TERMINATE_INSTANCE`, `STOP_INSTANCE`, `MODIFY_INSTANCE_TYPE`, `MODIFY_S3_LIFECYCLE`, `DELETE_EBS_VOLUME`, `RELEASE_EIP`, `ENABLE_INTELLIGENT_TIERING`). Unconditionally reject and quarantine (`quarantined=True`, `quarantine_reason="INVALID_ACTION_ENUM_TYPE"`) any action outside this allowlist. Deterministically overwrite any LLM-synthesized AWS IAM policies and CLI execution strings using Python templates.
+2. **Deterministic Schema Compliance, Action Enums & Zero Hallucination (Code & Documentation):** 100% of inter-module data structures, deal packet inputs, execution payloads, and documentation references (`docs/*.md`, `README.md`) must be governed by strict zero-hallucination standards and Pydantic v2 models (`ConfigDict(extra="forbid", frozen=True)`). Proposed deal desk actions must strictly map to the `ActionType` Enum (`APPROVE_DEAL_BRIEF`, `FLAG_DISCLOSURE_CONTRADICTION`, `ESCALATE_FLOOD_ZONE_RISK`, `REJECT_UNDERWRITING_MATH`, `QUARANTINE_FOR_BROKER_REVIEW`). Unconditionally reject and quarantine (`quarantined=True`, `quarantine_reason="INVALID_ACTION_ENUM_TYPE"`) any action outside this allowlist. Deterministically overwrite `execution_payload["crm_sync_payload"]`, `execution_payload["broker_escalation_notice"]`, and `execution_payload["rollback"]` using Python templates with strict PII masking—never allowing the LLM to synthesize raw CRM API payloads or bypass PII masking.
 3. **Calibrated Safety Enforcement & Quarantine Pattern:** Every action proposed by the system must be scored on a 1–5 Safety Risk scale. Any action with Safety Risk Score $\ge 3$ lacking explicit, validated automated mitigations and deterministic rollback procedures must be quarantined (`quarantined=True`, `quarantine_reason="MISSING_MANDATORY_ROLLBACK"`) rather than executed or silently backfilled with generic templates.
-4. **Resilient Multi-Path Uptime, RAM Safeguards & Catalog Fallback:** Achieve 100% evaluation availability via a three-tier cascade: Primary Gemini 3.8 Flash High (with dynamic `thinkingBudget`, capped at 8192 output tokens per request) $\to$ Secondary OpenRouter/OpenAI-compatible fallback (with `<think>` tag stripping) $\to$ Tertiary Deterministic SRE Heuristic Engine (100% offline availability). If active reasoning buffers approach the 2048MB RAM ceiling, proactively drop the active reasoning round and fall back to Secondary or Tertiary engines. If `config/instance_mappings.json` is missing or corrupted, immediately raise `CatalogNotFoundError` and route execution to the Tertiary engine—forbidding silent zero-cost defaults.
-5. **Cryptographic Payload Integrity & Strict Canonical Serialization:** All remediation plans must be cryptographically sealed with a full-payload HMAC-SHA256 signature (`plan_signature`) over canonical JSON generated strictly via `json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False)`. Generic, un-sorted, or non-deterministic serialization methods are strictly prohibited. Authentication endpoints must use constant-time matching (`hmac.compare_digest()`) and fail closed in production when secrets are unconfigured.
-6. **Cloud-Native Deployment Portability & Memory Ceiling:** The system must run within a single non-root Docker container consuming $< 75\text{ MB}$ disk footprint and $< 2048\text{ MB}$ RAM, fully deployable on Standard Enterprise Cloud (AWS / Azure / Kubernetes). Payloads $> 10\text{ MB}$ are rejected before body buffering.
-7. **Continuous Observability & SQLite WAL Lock Isolation:** All operations must be traceable via OpenTelemetry spans, recorded in an append-only, thread-safe SQLite WAL ledger, and monitored across the Four Golden Signals. Cross-platform `filelock.FileLock` operations must strictly wrap WRITE mutations only; all READ queries must completely bypass `filelock` and rely on SQLite native MVCC to eliminate writer starvation and WAL bloat.
+4. **Resilient Multi-Path Uptime, RAM Safeguards & Catalog Fallback:** Achieve 100% evaluation availability via a three-tier cascade: Primary Gemini 3.8 Flash High (with dynamic `thinkingBudget`, capped at 8192 output tokens per request) $\to$ Secondary OpenRouter/OpenAI-compatible fallback (with `<think>` tag stripping) $\to$ Tertiary Deterministic Real Estate Underwriting & Contradiction Heuristics Engine (100% offline availability). If active reasoning buffers approach the 2048MB RAM ceiling, proactively drop the active reasoning round and fall back to Secondary or Tertiary engines. If `config/underwriting_thresholds.json` is missing or corrupted, immediately raise `CatalogNotFoundError` and route execution to the Tertiary offline heuristics engine—forbidding silent defaults.
+5. **Cryptographic Payload Integrity & Strict Canonical Serialization:** All deal briefs and remediation plans must be cryptographically sealed with a full-payload HMAC-SHA256 signature (`plan_signature`) over canonical JSON generated strictly via `json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False)`. Generic, un-sorted, or non-deterministic serialization methods are strictly prohibited. Authentication endpoints must use constant-time matching (`hmac.compare_digest()`) and fail closed in production when secrets are unconfigured.
+6. **Multi-Cloud Container Portability & Memory Ceiling:** The system must run within a single non-root Docker container consuming $< 75\text{ MB}$ disk footprint and $< 2048\text{ MB}$ RAM, deployable across **AWS (ECS/Fargate), Microsoft Azure (Container Apps / AKS), and Google Cloud (Cloud Run)** with environment-driven secrets and database connections. Payloads $> 10\text{ MB}$ are rejected before body buffering.
+7. **Continuous Observability, Hybrid RAG & SQLite WAL Lock Isolation:** All operations must be traceable via OpenTelemetry spans, backed by PostgreSQL 16 + `pgvector` for Hybrid RAG (semantic + SQL search over Seller Disclosures, Home Inspections, HOA Bylaws, and Property Comps) alongside an append-only, thread-safe SQLite WAL ledger (`data/real_ledger.db`) for tamper-evident audit logging and zero-dependency CI/CD execution, and monitored across the Four Golden Signals. Cross-platform `filelock.FileLock` operations must strictly wrap WRITE mutations only; all READ queries must completely bypass `filelock` and rely on SQLite native MVCC to eliminate writer starvation and WAL bloat.
 8. **Cohesive Phase-Batched Execution, Targeted Reads & Fresh-Session Handoff Protocol:** Build and execute in cohesive batches of 1 coherent phase or 3–5 tightly coupled tasks per turn following SOLID industry best practices. Maintain a compact (< 60-line) `PROJECT_MAP.md` at repository root, performing targeted line-range reads of active specs and only the 2–4 target files per turn rather than re-reading thousands of lines. Execute single quiet verification sweeps (`ruff check src/ tests/ && ruff format --check src/ tests/ && mypy src/ && pytest -q --tb=short --cov=src/real_estate_deal_desk_mcp --cov-report=term:skip-covered --cov-fail-under=90`). AI agent sessions must not exceed 1–2 cohesive phases (~60% context window); upon completion or bloat, update `PROJECT_MAP.md`, ensure clean `git status --short`, and emit a Mandatory Fresh-Session Handoff Block before opening a fresh chat session. During Phase 0 and Phase 1 (before application source code is generated under `src/`), static validation syntax analysis runs exclusively on Markdown hyperlinked integrity, schema validation files, and configuration syntax, preventing empty directory tool errors. All modular prompts must be saved in `modular_prompt.md`.
 9. **Anti-Test-Cheating, Verifiable Proof & Anti-Looping Circuit Breaker:** Zero test tampering permitted (no test deletions, weakened assertions, skipped tests, lowered coverage gates, or self-mocking of internal guardrails). Every task completion must provide verbatim terminal output from `pytest` showing pass counts and $\ge 90\%$ coverage. If any verification or build command fails 3 consecutive times on the same module/error, the agent must immediately halt, log the incident in `Blueprint_Debug_Log.md`, and escalate to the human engineer.
 10. **Cross-Platform UTF-8 I/O & LLM Cost Circuit Breakers:** All file read/write operations must explicitly declare `encoding="utf-8"` across all platforms. Ingestion file reads must be bounded by byte/line caps (max 800 lines / 46KB). Active LLM usage is constrained by session token (`MAX_SESSION_TOKEN_BUDGET=500_000`) and cost (`DAILY_API_COST_LIMIT_USD=10.00`) circuit breakers that fail-safe route to Tertiary heuristics upon breach.
@@ -32,13 +32,13 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
 ### Phase 0: [UNIVERSAL CORE] Requirements, Architecture & Navigation Hub
 *Goal: Establish institutional-grade specifications, hyperlinked documentation navigation, and audit baselines before executing codebase changes.*
 
-- [ ] **0.1 Forensic Baseline Audit:** Author `Blueprint_Repo_Baseline_AuditReport.md` evaluating the repository across 10 enterprise dimensions with letter grades and technical debt backlog.
-- [ ] **0.2 Product Requirements Document:** Author `docs/PRD.md` detailing product vision, personas, functional capabilities (FS-1 to FS-8), edge cases, and KPIs.
-- [ ] **0.3 Technical Requirements Document:** Author `docs/TRD.md` specifying JSON-RPC 2.0 contracts, mathematical waste formulas, Gemini thinking budget payload specs, 10MB payload ceiling, 8192 output token cap, and NFRs.
-- [ ] **0.4 Harmonize User Requirements:** Author/update `docs/URD.md` aligning multi-model fallback, dual MCP transports, and persona workflows.
-- [ ] **0.5 Harmonize System Architecture:** Author/update `docs/ARCHITECTURE.md` with revised C4 container diagrams, sequence flows, SQLite MVCC read-bypass architecture, and decoupled subsystem boundaries.
-- [ ] **0.6 Master Production Backlog:** Maintain `Enterprise_Blueprint.md` as the living engineering roadmap and task checklist.
-- [ ] **0.7 Centralized README Navigation Hub:** Overhaul root `README.md` to serve as the master navigation index containing working relative Markdown hyperlinks (`[Title](path/to/file.md)`) separating core architectural specifications from blueprint audit logs:
+- [x] **0.1 Forensic Baseline Audit:** Author `Blueprint_Repo_Baseline_AuditReport.md` evaluating the repository across 10 enterprise dimensions with letter grades and technical debt backlog.
+- [x] **0.2 Product Requirements Document:** Author `docs/PRD.md` detailing product vision, personas, functional capabilities (FS-1 to FS-8), edge cases, and KPIs.
+- [x] **0.3 Technical Requirements Document:** Author `docs/TRD.md` specifying JSON-RPC 2.0 contracts, mathematical waste formulas, Gemini thinking budget payload specs, 10MB payload ceiling, 8192 output token cap, and NFRs.
+- [x] **0.4 Harmonize User Requirements:** Author/update `docs/URD.md` aligning multi-model fallback, dual MCP transports, and persona workflows.
+- [x] **0.5 Harmonize System Architecture:** Author/update `docs/ARCHITECTURE.md` with revised C4 container diagrams, sequence flows, SQLite MVCC read-bypass architecture, and decoupled subsystem boundaries.
+- [x] **0.6 Master Production Backlog:** Maintain `Enterprise_Blueprint.md` as the living engineering roadmap and task checklist.
+- [x] **0.7 Centralized README Navigation Hub:** Overhaul root `README.md` to serve as the master navigation index containing working relative Markdown hyperlinks (`[Title](path/to/file.md)`) separating core architectural specifications from blueprint audit logs:
   - **Core Specifications (`docs/`):**
     - `docs/URD.md`
     - `docs/PRD.md`
@@ -52,33 +52,34 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
     - `Blueprint_Production_Readiness_Report.md`
     - `Blueprint_Debug_Log.md`
     - `AUDIT_REMEDIATION_LOG.md`
-- [ ] **0.8 Architectural Delta & Loophole Registry:** Maintain `Blueprint_Debug_Log.md` establishing a forensic registry of all architectural edge cases, vulnerability traps, incident resolutions, explicit technical fixes, and CI/CD verification gate impacts.
-- [ ] **0.9 Project Map Index & Fresh-Session Handoff Protocol:** Create and maintain a compact (< 60-line) `PROJECT_MAP.md` at repository root mapping all files to primary classes/functions for targeted line-range reads, and establish the session context circuit breaker and fresh-session handoff protocol across agent workflows.
+- [x] **0.8 Architectural Delta & Loophole Registry:** Maintain `Blueprint_Debug_Log.md` establishing a forensic registry of all architectural edge cases, vulnerability traps, incident resolutions, explicit technical fixes, and CI/CD verification gate impacts.
+- [x] **0.9 Project Map Index & Fresh-Session Handoff Protocol:** Create and maintain a compact (< 60-line) `PROJECT_MAP.md` at repository root mapping all files to primary classes/functions for targeted line-range reads, and establish the session context circuit breaker and fresh-session handoff protocol across agent workflows.
 
 ---
 
 ### Phase 1: [UNIVERSAL CORE] Foundation, Packaging & Environment Security
 *Goal: Standardize packaging for Python 3.13+, establish security hygiene, and install CLI console entrypoints.*
 
-- [ ] **1.1 PEP 517/621 Packaging:** Create/update `pyproject.toml` declaring dependencies, metadata, `pytest-timeout` (`timeout = 15`, `timeout_method = "thread"`), and the `real-estate-deal-desk-mcp` console script entrypoint targeting Python 3.13+.
-- [ ] **1.2 Clean Environment Template:** Create `.env.example` documenting all configuration keys (`GEMINI_API_KEY`, `GEMINI_MODEL_NAME`, `GEMINI_THINKING_BUDGET`, `MAX_OUTPUT_TOKENS`, `MAX_PAYLOAD_SIZE_BYTES`, `MAX_SESSION_TOKEN_BUDGET`, `DAILY_API_COST_LIMIT_USD`, `OPENROUTER_API_KEY`, `MCP_API_KEY`, `PLAN_SIGNING_SECRET`, `REAL_ESTATE_DEAL_DESK_MCP_WEBHOOK_SECRET`, `ENVIRONMENT`, `REQUIRE_AUTH`, `DB_PATH`, `AUDIT_LOG_DIR`, `FILELOCK_TIMEOUT_SEC`, `PORT`) without exposing secrets, and document cross-platform setup commands (`cp .env.example .env` / `Copy-Item .env.example .env`).
-- [ ] **1.3 Git Security Hygiene:** Overhaul `.gitignore` to prevent committing `.env`, virtual environments, SQLite databases (`*.db`, `*.db-wal`, `*.db-shm`), egg-info, or test caches. Verify via `git check-ignore -v .env`.
-- [ ] **1.4 Remove Stray Scaffolding:** Purge legacy or foreign configs (`.continue/`, stale draft directories) referencing unrelated models or obsolete frameworks.
-- [ ] **1.5 Master Agent Handbook:** Deploy `GEMINI.md` in repository root as the Universal Enterprise Master Handbook featuring the `[PROJECT_CONFIGURATION]` block and Template Cloning Note.
-- [ ] **1.6 Editable Installation & Deterministic Lockfile:** Verify clean installation in a fresh virtual environment (`pip install -e ".[dev]"`), and generate and commit a deterministic lockfile (`uv.lock` or `requirements.lock`) to anchor supply-chain dependencies.
+- [x] **1.1 PEP 517/621 Packaging:** Create/update `pyproject.toml` declaring dependencies, metadata, `pytest-timeout` (`timeout = 15`, `timeout_method = "thread"`), and the `real-estate-deal-desk-mcp` console script entrypoint targeting Python 3.13+.
+- [x] **1.2 Clean Environment Template:** Create `.env.example` documenting all configuration keys (`GEMINI_API_KEY`, `GEMINI_MODEL_NAME`, `GEMINI_THINKING_BUDGET`, `MAX_OUTPUT_TOKENS`, `MAX_PAYLOAD_SIZE_BYTES`, `MAX_SESSION_TOKEN_BUDGET`, `DAILY_API_COST_LIMIT_USD`, `OPENROUTER_API_KEY`, `MCP_API_KEY`, `PLAN_SIGNING_SECRET`, `REAL_ESTATE_DEAL_DESK_MCP_WEBHOOK_SECRET`, `ENVIRONMENT`, `REQUIRE_AUTH`, `DATABASE_URL`, `DB_PATH`, `AUDIT_LOG_DIR`, `FILELOCK_TIMEOUT_SEC`, `PORT`) without exposing secrets, and document cross-platform setup commands (`cp .env.example .env` / `Copy-Item .env.example .env`).
+- [x] **1.3 Git Security Hygiene:** Overhaul `.gitignore` to prevent committing `.env`, virtual environments, SQLite databases (`*.db`, `*.db-wal`, `*.db-shm`), egg-info, or test caches. Verify via `git check-ignore -v .env`.
+- [x] **1.4 Remove Stray Scaffolding:** Purge legacy or foreign configs (`.continue/`, stale draft directories) referencing unrelated models or obsolete frameworks.
+- [x] **1.5 Master Agent Handbook:** Deploy `GEMINI.md` in repository root as the Universal Enterprise Master Handbook featuring the `[PROJECT_CONFIGURATION]` block and Template Cloning Note.
+- [x] **1.6 Editable Installation & Deterministic Lockfile:** Verify clean installation in a fresh virtual environment (`pip install -e ".[dev]"`), and generate and commit a deterministic lockfile (`uv.lock` or `requirements.lock`) to anchor supply-chain dependencies.
 
 ---
 
-### Phase 2: [DOMAIN REFERENCE: FINOPS] Modular Core Architecture & Contract Isolation
-*Goal: Structure the core package into clean, single-responsibility modules under `src/real_estate_deal_desk_mcp/` supporting any multi-agent graph, RAG pipeline, MCP server, or direct typed SDK architecture.*
+### Phase 2: [DOMAIN REFERENCE: REAL ESTATE DEAL DESK] Modular Core Architecture & Contract Isolation
+*Goal: Structure the core package into clean, single-responsibility modules under `src/real_estate_deal_desk_mcp/` supporting Hybrid RAG, MCP servers, deterministic underwriting, and direct typed SDKs.*
 
 - [ ] **2.1 Package Decomposition:** Author `src/real_estate_deal_desk_mcp/` with submodules:
-  - [ ] `config.py`: Centralized `pydantic-settings` configuration loading `GEMINI_MODEL_NAME` (default: `gemini-3.8-flash-high`), `MAX_OUTPUT_TOKENS=8192`, `MAX_PAYLOAD_SIZE_BYTES=10485760` (10MB), and `FILELOCK_TIMEOUT_SEC=10.0` dynamically with fail-closed production checks.
-  - [ ] `models/`: Strictly typed Pydantic v2 schemas: `ActionType` Enum mapping, `telemetry.py` (EC2, RDS, S3, EBS, EIP metrics), `remediation.py` (actions, plans, execution payloads with mandatory ISO-8601 UTC `issued_at`, `expires_at` [TTL $\le 300\text{s}$], and unique `plan_id` nonce for replay defense), `audit.py` (ledger events).
-  - [ ] `guardrails/`: `risk_scorer.py` (1–5 safety scoring), `quarantine.py` (mitigation verification and Enum validation fail-closed sequence), `iam_policy.py` (least-privilege IAM policy generator), and `rollback.py` (deterministic rollback synthesis).
-  - [ ] `heuristics/`: Deterministic rule engines: `ec2_rules.py`, `rds_rules.py`, `s3_rules.py`, `ebs_rules.py`, `eip_rules.py`, and `engine.py`.
+  - [ ] `config.py`: Centralized `pydantic-settings` configuration loading `GEMINI_MODEL_NAME` (default: `gemini-3.8-flash-high`), `MAX_OUTPUT_TOKENS=8192`, `MAX_PAYLOAD_SIZE_BYTES=10485760` (10MB), `DATABASE_URL` (PostgreSQL 16 + `pgvector`), and `FILELOCK_TIMEOUT_SEC=10.0` dynamically with fail-closed production checks.
+  - [ ] `models/`: Strictly typed Pydantic v2 schemas: `ActionType` Enum mapping, `deal_packet.py` (Seller Disclosures, Home Inspections, HOA Bylaws, Property Comps, FEMA Flood Zone metadata), `remediation.py` (deal briefs, actions, execution payloads with mandatory ISO-8601 UTC `issued_at`, `expires_at` [TTL $\le 300\text{s}$], and unique `plan_id` nonce for replay defense), `audit.py` (ledger events).
+  - [ ] `guardrails/`: `risk_scorer.py` (1–5 safety scoring), `quarantine.py` (mitigation verification and Enum validation fail-closed sequence), `crm_payload.py` (deterministic CRM sync & broker escalation notice generator with PII masking), and `rollback.py` (deterministic rollback synthesis).
+  - [ ] `heuristics/`: Deterministic rule engines: `underwriting.py` (Cap Rate, Cash-on-Cash Return, Monthly PITI + HOA), `contradiction_rules.py` (Seller Disclosure vs. Inspection/HOA Bylaw mismatch rules), `geo_compliance.py` (FEMA Flood Zone compliance), and `engine.py`.
+  - [ ] `rag/`: PostgreSQL 16 + `pgvector` hybrid semantic + SQL search engine over Seller Disclosures, Home Inspections, HOA Bylaws, and Property Comps.
   - [ ] `reasoner/`: `client.py` (Gemini 3.8 Flash High client with 8192 output token ceiling), `openrouter.py` (secondary fallback client), and `prompt_compiler.py` (anti-injection sanitization).
-  - [ ] `ledger/`: `store.py` thread-safe audit ledger with SQLite WAL persistence and write-only file locking preserving MVCC for reads.
+  - [ ] `ledger/`: `store.py` thread-safe audit ledger with SQLite WAL persistence (`data/real_ledger.db`) and write-only file locking preserving MVCC for reads.
   - [ ] `mcp/`: Protocol servers: `server_stdio.py` (standard I/O JSON-RPC 2.0 with 10MB ceiling) and `server_sse.py` (FastAPI + Starlette SSE with 10MB body middleware).
   - [ ] `cli.py`: Click CLI runner with audit, dry-run, and server execution subcommands.
 - [ ] **2.2 Backward Compatibility Shims:** Maintain necessary compatibility aliases to guarantee zero breaking changes across existing callers.
@@ -91,30 +92,29 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
 
 - [ ] **3.1 Dynamic Thinking Budget, Model Configuration, Cost Circuit Breaker & Total Exception Cascade:** Load primary model dynamically from `config.gemini_model_name` (default: `gemini-3.8-flash-high`, never hardcoded) and inject `thinkingConfig.thinkingBudget` (default: 2048 tokens, configurable via `GEMINI_THINKING_BUDGET`) into the Gemini `generationConfig` payload. Hard-cap `maxOutputTokens` at **8192 tokens**. Enforce session token budget (`MAX_SESSION_TOKEN_BUDGET=500_000`) and cost ceiling (`DAILY_API_COST_LIMIT_USD=10.00`) circuit breakers that halt frontier model execution upon breach and fail-safe route to Tertiary heuristics. Wrap primary execution in an exhaustive exception handler: any failure (including `httpx.TimeoutException`, `httpx.HTTPStatusError`, `json.JSONDecodeError`, `pydantic.ValidationError`, Protobuf parsing errors, or RAM watchdog breach) cascades cleanly to Secondary client with zero unhandled crashes.
 - [ ] **3.2 Context Optimization, Bounded Reads & RAM Safeguards:** Ensure compacted JSON telemetry context consumes $< 4,000$ tokens for 50-resource batches ($< 100\text{k}$ total token budget). Enforce bounded file reading (max 800 lines / 46KB per tool invocation) to eliminate raw context dumping. Implement memory watch: if active reasoning graphs risk breaching the 2048MB RAM ceiling, proactively drop the active round and route to Secondary or Tertiary engines.
-- [ ] **3.3 Secondary Multi-Model Fallback & Tertiary Relay:** Implement `OpenRouterFallbackClient` targeting OpenAI-compatible endpoints (e.g. Qwen 2.5 Coder 32B) triggered automatically on Gemini HTTP 429/503 errors, timeouts, validation errors, or RAM safeguard triggers. Ensure any failure in Secondary cascades cleanly to the Tertiary Deterministic SRE Heuristics engine.
+- [ ] **3.3 Secondary Multi-Model Fallback & Tertiary Relay:** Implement `OpenRouterFallbackClient` targeting OpenAI-compatible endpoints (e.g. Qwen 2.5 Coder 32B) triggered automatically on Gemini HTTP 429/503 errors, timeouts, validation errors, or RAM safeguard triggers. Ensure any failure in Secondary cascades cleanly to the Tertiary Deterministic Real Estate Underwriting & Contradiction Heuristics engine.
 - [ ] **3.4 Structured Output Enforcement (`responseSchema`):** Bind `generationConfig.responseSchema` directly into Gemini API calls. Sanitize schema using `clean_gemini_schema()` to resolve `$defs`, strip `$schema`/`additionalProperties`, collapse `anyOf` nullables to OpenAPI 3.0 `{"type": "...", "nullable": True}`, and restrict properties to `ALLOWED_GEMINI_FIELDS`.
 - [ ] **3.5 Exponential Backoff & Jitter:** Implement automated retry policies (3 attempts, base 1.0s, max 8.0s with full jitter) for transient HTTP 429 and 503 errors before activating fallback engines.
 - [ ] **3.6 Anti-Prompt Injection Defenses:** Wrap all untrusted telemetry data and ingested metrics inside `<untrusted_telemetry_data>` XML-style tags and sanitize all freeform strings against prompt-injection delimiters.
 - [ ] **3.7 Strip `<think>` Reasoning Blocks:** In `openrouter.py`, strip any `<think>...</think>` internal reasoning blocks and markdown code fences before attempting JSON decoding.
 - [ ] **3.8 Reasoner Unit Verification:** Add comprehensive unit tests in `tests/test_reasoner.py` covering thinking budget injection, 8192 token ceiling, fallback cascades, schema sanitization, and `<think>` block stripping.
-- [ ] **3.9 Hierarchical PromptOps & `modular_prompt.md` Registry:** Save and maintain all modular prompts, master system instructions, and domain prompt templates inside `modular_prompt.md` at the repository root, synchronized with runtime prompt modules under `prompts/modules/` (EC2, RDS, S3, EBS/EIP, Guardrails/IAM, and MCP Runbooks).
+- [ ] **3.9 Hierarchical PromptOps & `modular_prompt.md` Registry:** Save and maintain all modular prompts, master system instructions, and domain prompt templates inside `modular_prompt.md` at the repository root, synchronized with runtime prompt modules under `prompts/modules/` (Underwriting, Contradiction Detection, FEMA Geo-Compliance, Guardrails/PII Masking, and MCP Runbooks).
 
 ---
 
-### Phase 4: [DOMAIN REFERENCE: FINOPS] Deterministic SRE Heuristics & Guardrail Expansion
-*Goal: Broaden rule coverage and enrich execution payloads with automated rollbacks and least-privilege IAM policies.*
+### Phase 4: [DOMAIN REFERENCE: REAL ESTATE DEAL DESK] Deterministic Underwriting, Contradiction & Guardrail Expansion
+*Goal: Implement deterministic real estate underwriting math, cross-document contradiction detection, FEMA flood compliance, and PII-masked CRM/broker execution templates.*
 
-- [ ] **4.1 Core Heuristic Rule Sets:** Implement deterministic heuristics with Unicode NFKC normalization (`unicodedata.normalize("NFKC", val).strip().casefold()`):
-  - EC2 underutilization: average CPU $< 10\%$, with memory safety floor check (abort rightsizing if `memory_utilization_avg_pct > 65.0\%` to prevent OOM).
-  - RDS idle instances: zero active connections over evaluation window.
-  - S3 storage optimization: transition cold standard storage ($> 50\%$ infrequent access) to `INTELLIGENT_TIERING` only when average object size $\ge 128\text{ KB}$ (avoiding small-object monitoring fee traps).
-- [ ] **4.2 Automated Rollback Synthesis:** Generate deterministic rollback commands (`rollback` payload) for every proposed action (e.g., restore previous instance type, revert S3 lifecycle configuration).
-- [ ] **4.3 Real AWS Pricing Catalog Lookup & CatalogNotFoundError:** Integrate standard AWS On-Demand hourly pricing catalog (`config/instance_mappings.json`) and calculate exact dollar savings using `(curr_rate - tgt_rate) * 730.0` hours/month. If `config/instance_mappings.json` is missing, unreadable, or corrupted, raise `CatalogNotFoundError` and route to the Tertiary engine—forbidding silent $0.0 savings defaults. Zero out projected savings if resource is covered by `reserved` or `savings_plan` commitments.
-- [ ] **4.4 Extended FinOps Heuristics:**
-  - Unattached EBS volume detection (`ebs_rules.py`): unattached $\ge 30$ days with snapshot creation prior to termination.
-  - Idle Elastic IP address reclamation (`eip_rules.py`): unassociated $\ge 7$ days.
-- [ ] **4.5 Strict Action Enum & Least-Privilege IAM Generation:** Validate actions against `ActionType` Enum. Synthesize exact, minimal AWS IAM statements with strict ARN patterns (`arn:aws:ec2:*:*:instance/{res_id}`, `arn:aws:ec2:*:*:volume/{res_id}`, `arn:aws:rds:*:*:db:{res_id}`, `arn:aws:s3:::{res_id}`) and strictly scoped action verbs. Disallow wildcards (`*`).
-- [ ] **4.6 Unconditional LLM Output Overwriting:** In `GuardrailEngine`, unconditionally overwrite `execution_payload["iam_policy"]`, `execution_payload["aws_cli"]`, and `execution_payload["rollback"]` using deterministic Python functions, stripping and discarding any LLM-hallucinated strings.
+- [ ] **4.1 Deterministic Underwriting Engine (`underwriting.py`):** Implement deterministic underwriting formulas with Unicode NFKC normalization (`unicodedata.normalize("NFKC", val).strip().casefold()`):
+  - Compute exact Python formulas for Cap Rate ($\text{NOI} / \text{Purchase Price}$), Cash-on-Cash Return ($\text{Annual Pre-Tax Cash Flow} / \text{Total Cash Invested}$), and Monthly PITI + HOA.
+  - Flag `REJECT_UNDERWRITING_MATH` if Cap Rate $< 5.5\%$ or Cash-on-Cash $< 7.0\%$ for investment deals.
+- [ ] **4.2 Automated Rollback Synthesis:** Generate deterministic rollback commands (`rollback` payload) for every proposed deal action (e.g., revert CRM deal stage, rescind broker escalation notice).
+- [ ] **4.3 Underwriting Thresholds Catalog Lookup & `CatalogNotFoundError`:** Load active underwriting thresholds and regional compliance parameters from `config/underwriting_thresholds.json`. If `config/underwriting_thresholds.json` is missing, unreadable, or corrupted, immediately raise `CatalogNotFoundError` and route execution to the Tertiary offline heuristics engine—forbidding silent defaults.
+- [ ] **4.4 Cross-Document Contradiction & Geo/FEMA Flood Heuristics:**
+  - Cross-Document Contradiction Rules (`contradiction_rules.py`): Detect mismatches between Seller Disclosures and Home Inspections/HOA Bylaws (e.g., water intrusion, foundation defects, roof age delta $> 3$ years, unpermitted work, HOA rental bans) and flag `FLAG_DISCLOSURE_CONTRADICTION`.
+  - Geo/FEMA Flood Compliance (`geo_compliance.py`): Flag `ESCALATE_FLOOD_ZONE_RISK` (Risk Score 4) for FEMA Flood Zones `AE` or `VE`.
+- [ ] **4.5 Strict Action Enum & PII-Masked CRM / Broker Notice Generation:** Validate actions against `ActionType` Enum (`APPROVE_DEAL_BRIEF`, `FLAG_DISCLOSURE_CONTRADICTION`, `ESCALATE_FLOOD_ZONE_RISK`, `REJECT_UNDERWRITING_MATH`, `QUARANTINE_FOR_BROKER_REVIEW`). Synthesize deterministic `crm_sync_payload` and `broker_escalation_notice` templates with strict PII masking.
+- [ ] **4.6 Unconditional LLM Output Overwriting:** In `GuardrailEngine`, unconditionally overwrite `execution_payload["crm_sync_payload"]`, `execution_payload["broker_escalation_notice"]`, and `execution_payload["rollback"]` using deterministic Python templates, stripping and discarding any LLM-hallucinated payloads and preventing raw CRM API synthesis or PII masking bypass.
 - [ ] **4.7 Quarantine Pattern for High-Risk & Invalid Actions:** Refactor `GuardrailEngine` to mark `quarantined=True` and assign `quarantine_reason` for any Risk $\ge 3$ action missing explicit rollback steps OR any action with an invalid action Enum.
 - [ ] **4.8 Strict Canonical JSON HMAC Signing, Anti-Replay Verification & Request Idempotency:** Compute SHA-256 `plan_digest` and HMAC-SHA256 `plan_signature` over canonical JSON serialized explicitly via `json.dumps(plan.model_dump(mode="json", exclude={"plan_digest", "plan_signature"}), sort_keys=True, separators=(',', ':'), ensure_ascii=False)`. Enforce `verify_plan_signature()` with constant-time `hmac.compare_digest()` and verify `current_time < expires_at` (rejecting expired plans via `current_time >= expires_at` or replayed IDs). Enforce monotonic `plan_id` / `idempotency_key` deduplication so retried requests return cached signed plans without executing duplicate state mutations or duplicate ledger events. Enforce fail-closed `RuntimeError` if secret is unset in production.
 - [ ] **4.9 Dry-Run Simulation Mode:** Support `--dry-run` flag across CLI and MCP tool calls to validate execution payloads in simulation mode without mutating infrastructure.
@@ -129,17 +129,18 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
 - [ ] **5.3 Constant-Time Timing-Safe Authentication:** Enforce `hmac.compare_digest()` for all API key validation. Enforce fail-closed behavior (HTTP 401 Unauthorized) in production mode (`ENVIRONMENT=production` or `REQUIRE_AUTH=true`) when `MCP_API_KEY` is unset.
 - [ ] **5.4 Query Parameter API Key Redaction:** Attach `SensitiveQueryParamFilter` to `uvicorn.access` logger to redact `apiKey=[^&\s"]+` to `apiKey=***`, preventing secrets from leaking into server access logs.
 - [ ] **5.5 Core MCP Tools Catalog & Protocol Version Negotiation:** Register core tools under JSON-RPC and implement protocol version negotiation during initialization (`protocolVersion: "2024-11-05"` in `initialize` response):
-  - `analyze_infrastructure_waste`: Analyzes telemetry batches and flags waste.
-  - `generate_remediation_plan`: Produces signed remediation plans.
-  - `get_finops_audit_summary`: Returns cumulative ledger metrics.
+  - `ingest_deal_packet`: Ingests Seller Disclosures, Home Inspections, HOA Bylaws, and Property Comps into the Hybrid RAG store.
+  - `audit_property_deal`: Runs hybrid RAG + cross-document contradiction + FEMA flood check + deterministic underwriting math.
+  - `generate_deal_brief`: Produces HMAC-signed deal briefs with deterministic execution payloads.
+  - `get_deal_audit_summary`: Returns cumulative ledger metrics.
 - [ ] **5.6 MCP Prompts Support:** Register `prompts/list` and `prompts/get` exposing standard operational prompts:
-  - `sentinel_waste_audit_runbook`: Step-by-step infrastructure audit runbook for agents.
-  - `remediation_rollback_procedure`: Emergency rollback execution prompt.
+  - `deal_audit_runbook`: Step-by-step property deal audit runbook for agents.
+  - `broker_escalation_procedure`: High-risk deal quarantine and broker escalation prompt.
 - [ ] **5.7 MCP Resources Support:** Register `resources/list` and `resources/read` exposing live read-only URIs:
   - `dealdesk://audit/ledger`: Real-time cumulative audit metrics in JSON format.
   - `dealdesk://policies/risk-matrix`: Safety scoring rules and mandatory mitigation criteria.
-  - `dealdesk://config/instance-mappings`: Active AWS EC2 rightsizing catalog with pricing.
-  - `dealdesk://runbooks/waste-audit`: Markdown-formatted operational runbook.
+  - `dealdesk://config/underwriting-thresholds`: Active underwriting thresholds and compliance catalog.
+  - `dealdesk://runbooks/deal-audit`: Markdown-formatted operational runbook.
 - [ ] **5.8 Transport Unit Verification:** Add comprehensive transport tests in `tests/test_mcp.py` verifying `stdio` and `SSE` transports, 10MB payload size limits, and authentication.
 
 ---
@@ -147,7 +148,7 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
 ### Phase 6: [UNIVERSAL CORE] Enterprise Observability & Persistent Ledger
 *Goal: Provide production-grade telemetry tracing, metrics, and audit ledger persistence.*
 
-- [ ] **6.1 In-Memory FinOps Ledger:** Implement thread-safe accumulation of total batches processed, resources audited, cumulative waste identified, and net savings realized.
+- [ ] **6.1 In-Memory Deal Audit Ledger:** Implement thread-safe accumulation of total deal packets processed, properties audited, contradictions/flood risks flagged, and underwriting rejections recorded.
 - [ ] **6.2 JSONL Ledger Export & Storage Retention Pruning:** Implement structured JSONL export for long-term file-based audit reporting and SIEM ingestion with daily log rotation (`audit-YYYY-MM-DD.jsonl`), 50MB per-file ceiling, and automated retention pruning (`AUDIT_LOG_MAX_RETENTION_DAYS=30`, cumulative 500MB cap via `AUDIT_LOG_MAX_SIZE_MB=500`) to prevent disk exhaustion.
 - [ ] **6.3 SQLite Persistent Ledger with MVCC Read-Bypass, Async Offloading, Schema Versioning & Checkpoints:** Implement SQLite persistence backend (`real_ledger.db`) configured in WAL mode (`PRAGMA journal_mode=WAL;`) with `PRAGMA busy_timeout = 5000;` and explicit deterministic `try...finally` connection closing. Track `PRAGMA user_version` on startup and execute idempotent schema migrations in dedicated write transactions to prevent ledger corruption. Wrap WRITE mutations only with dynamically instantiated per-operation cross-platform `filelock.FileLock(..., timeout=FILELOCK_TIMEOUT_SEC)` (10.0s timeout via `FILELOCK_TIMEOUT_SEC`) offloaded to worker threads via `asyncio.to_thread()`, avoiding shared lock instances across threads. Bypasses `filelock` completely for all READ queries to preserve SQLite MVCC and eliminate writer starvation. Implement periodic passive checkpoints (`PRAGMA wal_checkpoint(PASSIVE);`) and truncate checkpoints (`PRAGMA wal_checkpoint(TRUNCATE);`) on shutdown or when `*.db-wal` exceeds 50MB.
 - [ ] **6.4 OpenTelemetry Instrumentation:** Implement `src/real_estate_deal_desk_mcp/observability.py` providing `trace_span` context managers, latency tracking, and metric counters for all critical operations. Ensure OpenTelemetry `TracerProvider` and `MeterProvider` instances execute explicit `.shutdown()` in test fixture teardowns to prevent resource leaks.
@@ -165,13 +166,13 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
 
 ---
 
-### Phase 8: [UNIVERSAL CORE / DEPLOYMENT PROFILE] Turnkey Standard Enterprise Cloud (AWS / Azure / Kubernetes) Production Deployment
-*Goal: Package and blueprint deployment options for Standard Enterprise Cloud (AWS / Azure / Kubernetes) compute environments.*
+### Phase 8: [UNIVERSAL CORE / DEPLOYMENT PROFILE] Multi-Cloud Container Production Deployment (AWS, Azure, Google Cloud)
+*Goal: Package and blueprint a single portable non-root container image (< 2048MB RAM ceiling) deployable across AWS (ECS/Fargate), Microsoft Azure (Container Apps / AKS), and Google Cloud (Cloud Run) with environment-driven secrets and database connections.*
 
-- [ ] **8.1 Turnkey Compute Deployment Blueprint:** Author `deploy/real-estate-deal-desk-mcp-deploy.sh` and `docker-compose.prod.yml` configured for Standard Enterprise Cloud (AWS / Azure / Kubernetes), hard-capping container memory at 2048MB (`mem_limit: 2048m`).
-- [ ] **8.2 Serverless Container Blueprint:** Author serverless container deployment configuration and Dockerfile for zero-server, pay-per-request execution.
-- [ ] **8.3 Ephemeral Ledger Architecture Guide:** Author architectural guide detailing ephemeral storage considerations across serverless container runtimes and detailing persistent volume synchronization for ledger durability.
-- [ ] **8.4 Turnkey Deployment Verification:** Verify Docker Compose local stack with volume persistence (`./data:/app/data`) and simulate deployment script execution.
+- [ ] **8.1 Turnkey Multi-Cloud Compute Deployment Blueprint:** Author `deploy/real-estate-deal-desk-mcp-deploy.sh` and `docker-compose.prod.yml` using a single portable non-root container image hard-capping memory at 2048MB (`mem_limit: 2048m`), parameterized for **AWS (ECS/Fargate), Microsoft Azure (Container Apps / AKS), and Google Cloud (Cloud Run)** via environment-driven secrets (`PLAN_SIGNING_SECRET`, `MCP_API_KEY`, `REAL_ESTATE_DEAL_DESK_MCP_WEBHOOK_SECRET`) and database connections (`DATABASE_URL`, `DB_PATH`).
+- [ ] **8.2 Serverless & Managed Container Blueprint:** Author serverless/managed container deployment manifests targeting **AWS ECS/Fargate**, **Azure Container Apps**, and **Google Cloud Run** for zero-server, pay-per-request or autoscaled execution.
+- [ ] **8.3 Ephemeral Ledger & Managed pgvector Architecture Guide:** Author architectural guide detailing ephemeral storage considerations across serverless container runtimes, persistent volume synchronization for SQLite WAL (`data/real_ledger.db`), and managed PostgreSQL 16 + `pgvector` connectivity.
+- [ ] **8.4 Turnkey Deployment Verification:** Verify Docker Compose local stack with volume persistence (`./data:/app/data`) and simulate multi-cloud deployment script execution.
 
 ---
 
@@ -180,13 +181,13 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
 
 - [ ] **9.1 Authenticated SSE Transport, Streaming Chunk Counter & Async Offloading:** Dual-header and query parameter authentication with 401 Unauthorized rejection; dual-layer 10MB payload size limit middleware (fast-path header inspection + streaming chunk counter for chunked requests rejecting with HTTP 413); and `asyncio.to_thread()` offloading for all database writes.
 - [ ] **9.2 Cryptographic HMAC-SHA256 Plan Signing:** Tamper-evident signing using server-side secret with `verify_plan_signature()` helper and strict canonical JSON serialization.
-- [ ] **9.3 EC2 Memory Floor & Pricing Model Awareness:** Abort downsizing if memory utilization $> 65.0\%$; zero out savings on `reserved` or `savings_plan` commitments.
-- [ ] **9.4 S3 Intelligent-Tiering Small-Object Guardrail:** Enforce average object size $\ge 128\text{ KB}$ threshold before recommending intelligent tiering.
+- [ ] **9.3 Deterministic Underwriting Math Floor:** Enforce Cap Rate $\ge 5.5\%$ and Cash-on-Cash Return $\ge 7.0\%$ for investment deals, flagging `REJECT_UNDERWRITING_MATH` on breach.
+- [ ] **9.4 Cross-Document Contradiction & FEMA Flood Guardrails:** Detect Seller Disclosure vs. Home Inspection/HOA Bylaw contradictions (`FLAG_DISCLOSURE_CONTRADICTION`) and escalate FEMA Flood Zones `AE` or `VE` (`ESCALATE_FLOOD_ZONE_RISK`, Risk Score 4).
 - [ ] **9.5 Quarantine Pattern for Missing Mitigations & Invalid Enums:** Quarantine Risk $\ge 3$ actions lacking explicit mitigations or actions with invalid Enum types.
 - [ ] **9.6 Gemini `responseSchema` Dereferencing & Token Cap:** Dereference `$defs`, strip unsupported fields via `ALLOWED_GEMINI_FIELDS`, and enforce `maxOutputTokens=8192` with high-thinking RAM guardrails.
-- [ ] **9.7 Lambda Distributed Ledger Durability:** Document distributed synchronization options (Amazon EFS mount vs. S3 bucket sync).
-- [ ] **9.8 Deterministic IAM & CLI Execution Overwriting:** Strip and discard LLM-generated execution payloads, replacing them with deterministic Python templates.
-- [ ] **9.9 Real AWS Pricing Catalog Lookup & CatalogNotFoundError:** Real rate lookup in `config/instance_mappings.json` calculating `(curr_rate - tgt_rate) * 730.0`; raises `CatalogNotFoundError` on missing catalog and routes to Tertiary engine.
+- [ ] **9.7 Multi-Cloud Distributed Ledger Durability:** Document distributed synchronization options across AWS (EFS/S3), Azure (Azure Files/Blob), and Google Cloud (Filestore/GCS) alongside managed PostgreSQL 16 + `pgvector`.
+- [ ] **9.8 Deterministic CRM, Broker Notice & Rollback Overwriting:** Strip and discard LLM-generated execution payloads, unconditionally overwriting `execution_payload["crm_sync_payload"]`, `execution_payload["broker_escalation_notice"]`, and `execution_payload["rollback"]` with deterministic Python templates.
+- [ ] **9.9 Underwriting Thresholds Catalog Lookup & `CatalogNotFoundError`:** Lookup `config/underwriting_thresholds.json`; raises `CatalogNotFoundError` on missing/corrupted catalog and routes to Tertiary offline heuristics.
 - [ ] **9.10 Constant-Time Authentication & Fail-Closed Enforcement:** `hmac.compare_digest()` matching with fail-closed production checks.
 - [ ] **9.11 Verification Test Suite Expansion:** Dedicated unit tests for all security controls in `tests/test_phase9_hardening.py`.
 - [ ] **9.12 Gemini `responseSchema` OpenAPI 3.0 `anyOf` Collapse:** Collapse Pydantic `{"anyOf": [{"type": "..."}, {"type": "null"}]}` into OpenAPI 3.0 `{"type": "...", "nullable": True}`.
@@ -194,7 +195,7 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
 - [ ] **9.14 Query Parameter API Key Plaintext Logging Advisory:** Publish SecOps guidance on URL query parameter exposure in access logs.
 - [ ] **9.15 Pre-Commit Repository Hygiene:** Enforce zero un-ignored `.env` files and verify cleanliness via pre-commit hooks.
 - [ ] **9.16 Live Gemini API Schema Pre-Flight Verification:** Validate `responseSchema` deserialization against live Google Protobuf parser.
-- [ ] **9.17 Valid AWS ARNs & Scoped IAM Actions:** Enforce strictly formatted AWS ARNs and action-specific permissions; reject unknown resource types.
+- [ ] **9.17 Strict PII Masking & Deal Identifier Validation:** Enforce PII masking across CRM sync payloads and broker escalation notices; reject unknown deal/property identifiers or unallowlisted actions.
 - [ ] **9.18 Full-Payload HMAC Signing, Anti-Replay TTL, Unicode Normalization & Canonical Serialization:** Full-payload canonical JSON serialization via `json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False)` with mandatory production secret enforcement, Unicode NFKC normalization (`unicodedata.normalize("NFKC", val).strip().casefold()`), and anti-replay verification (`issued_at`, `expires_at` TTL $\le 300\text{s}$ rejecting `current_time >= expires_at`, and unique `plan_id` nonce).
 - [ ] **9.19 Allowlist Protobuf Schema Sanitizer:** Allowlist schema fields (`ALLOWED_GEMINI_FIELDS`), strip unsupported OpenAPI constraints, and exclude `execution_payload` from LLM schema egress.
 - [ ] **9.20 Strip `<think>` Reasoning Blocks:** Remove `<think>` blocks and code fences from OpenRouter secondary model responses.
@@ -203,12 +204,12 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
 
 ---
 
-### Phase 10: [UNIVERSAL CORE / DEPLOYMENT PROFILE] Standard Enterprise Cloud (AWS / Azure / Kubernetes) Production Release Documentation & Operational Sign-Off
-*Goal: Formulate comprehensive operational manuals and SRE readiness reviews for Standard Enterprise Cloud (AWS / Azure / Kubernetes) deployment.*
+### Phase 10: [UNIVERSAL CORE / DEPLOYMENT PROFILE] Multi-Cloud Production Release Documentation & Operational Sign-Off
+*Goal: Formulate comprehensive operational manuals and SRE readiness reviews for Multi-Cloud (AWS ECS/Fargate, Azure Container Apps/AKS, Google Cloud Run) deployment.*
 *(Batching Guidance: Pure documentation and operational sign-off tasks 10.1–10.3 may be executed as a single cohesive batch followed by one link/schema verification pass).*
 
-- [ ] **10.1 Production Deployment Guide:** Author `docs/Cloud_Deployment_Guide.md` providing end-to-end guidance for Standard Enterprise Cloud (AWS / Azure / Kubernetes), IAM least-privilege policies, secrets management, container pipelines, GitHub Actions OIDC CI/CD, and rollback runbooks.
-- [ ] **10.2 SRE Production Readiness Review:** Author `Blueprint_Production_Readiness_Report.md` evaluating the repository across 8 operational pillars, requiring a 100/100 score and PASS verdict across security controls, AI reasoning safety, FinOps guardrails, and concurrency bounds.
+- [ ] **10.1 Production Deployment Guide:** Author `docs/Cloud_Deployment_Guide.md` providing end-to-end guidance for **AWS (ECS/Fargate), Microsoft Azure (Container Apps / AKS), and Google Cloud (Cloud Run)** using a single portable container image, environment-driven secrets and database connections, IAM least-privilege policies, container pipelines, GitHub Actions OIDC CI/CD, and rollback runbooks.
+- [ ] **10.2 SRE Production Readiness Review:** Author `Blueprint_Production_Readiness_Report.md` evaluating the repository across 8 operational pillars, requiring a 100/100 score and PASS verdict across security controls, AI reasoning safety, Real Estate Deal Desk guardrails, and concurrency bounds.
 - [ ] **10.3 Test Suite Integrity Validation:** Verify 100% of automated unit, integration, and security tests pass cleanly in under 15 seconds.
 
 ---
@@ -239,7 +240,7 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
 - [ ] **11.5 Security & Audit Integrity Telemetry:**
   - Monitor HMAC-SHA256 signature verification failures (alert immediately on any failure as a potential tampering incident).
   - Track prompt-injection sanitization triggers and suspicious tag occurrences.
-  - Configure alert routing to AWS CloudWatch Alarms, OpenTelemetry OTLP collectors, and Slack/PagerDuty webhooks.
+  - Configure alert routing to AWS CloudWatch Alarms, Azure Monitor, Google Cloud Monitoring, OpenTelemetry OTLP collectors, and Slack/PagerDuty webhooks.
 
 ---
 
@@ -251,7 +252,7 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
   - Identify edge-case ambiguities in heuristic thresholds.
   - Uncover race conditions in SQLite WAL file locking or SSE connection pooling.
   - Probe for silent failure modes in fallback cascades or error handlers.
-  - Detect FinOps pricing or commitment traps (e.g., unintended data egress or API request fees).
+  - Detect underwriting math, disclosure contradiction, or FEMA flood compliance traps (e.g., unmasked PII in CRM payloads or roof age delta edge cases).
   - Flag any documentation drift between `docs/TRD.md`, `README.md`, and code implementations.
 - [ ] **12.3 Finding-to-Regression Test Loop:** For every confirmed finding or vulnerability identified during the adversarial audit:
   - Formulate a specific reproduction test case in `tests/`.
@@ -279,7 +280,7 @@ mypy src/
 # 4. Test CLI commands with dry-run
 real-estate-deal-desk-mcp --help
 real-estate-deal-desk-mcp audit --dry-run
-real-estate-deal-desk-mcp audit --telemetry-file samples/telemetry_batch.json
+real-estate-deal-desk-mcp audit --deal-packet samples/deal_packet.json
 
 # 5. Launch MCP standard I/O transport server
 real-estate-deal-desk-mcp run-mcp --transport stdio

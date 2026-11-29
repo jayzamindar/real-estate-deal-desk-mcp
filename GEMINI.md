@@ -16,14 +16,15 @@
 # CLI Console Entrypoint:    real-estate-deal-desk-mcp
 # Primary LLM Engine:        Loaded from GEMINI_MODEL_NAME (default: gemini-3.8-flash-high, thinkingConfig.thinkingBudget=2048)
 # Secondary Fallback Model:  openrouter/qwen-2.5-coder-32b-instruct
-# Tertiary Engine:           Deterministic SRE Heuristics (100% offline uptime)
+# Tertiary Engine:           Deterministic Real Estate Underwriting & Contradiction Heuristics (100% offline uptime)
 # MCP Protocol URI Prefix:   dealdesk://
 # Runtime Environment:       Python 3.13+ (Container: python:3.13-slim)
 # HTTP API Gateway:          FastAPI + Starlette SSE (Uvicorn non-blocking)
 # Default Service Port:      8080
-# Max Memory Ceiling:        2048MB (Standard Enterprise Cloud (AWS / Azure / Kubernetes))
+# Max Memory Ceiling:        2048MB (Multi-Cloud: AWS ECS/Fargate, Azure Container Apps/AKS, Google Cloud Run)
 # Max Payload Size Ceiling:  10MB (10485760 bytes; HTTP 413 on breach)
 # Max Output Token Cap:      8192 tokens (per request ceiling)
+# Hybrid RAG Vector Store:   PostgreSQL 16 + pgvector (Seller Disclosures, Home Inspections, HOA Bylaws, Property Comps)
 # Audit Ledger Location:     data/real_ledger.db (SQLite WAL mode)
 # JSONL Ledger Log Dir:      audit_logs/
 # Webhook / Callback Secret: REAL_ESTATE_DEAL_DESK_MCP_WEBHOOK_SECRET
@@ -34,7 +35,7 @@
 > **Template Cloning & Universal Domain Adaptability Note:**
 > This repository provides a dual-layer architectural specification:
 > 1. **Universal Core Invariants (`[UNIVERSAL CORE]`):** Sections 3.3–3.7, 3.9–3.13, and Phases 5–12 define universal enterprise standards (cryptographic HMAC signing, anti-replay nonces, timing-safe auth, 10MB streaming body limits, SQLite WAL concurrency, UTF-8 I/O, LLM token cost circuit breakers, and OpenAPI 3.0 schema sanitization) that are 100% reusable across any domain (healthcare, finance, security, legal, or data platforms) and AI architecture (multi-agent graphs via LangGraph/CrewAI/AutoGen, RAG pipelines via LangChain/LlamaIndex/vector stores, MCP servers, or direct typed SDKs) and must remain intact.
-> 2. **Domain Reference Implementations (`[DOMAIN REFERENCE]`):** Sections 3.1, 3.2, 3.8, and Phases 2–4 use Cloud Infrastructure & FinOps as a concrete reference implementation. When cloning this blueprint for non-cloud domains, engineers customize the domain configuration block, canonical `ActionType` Literal Enum, deterministic execution templates, and heuristic rules while preserving the underlying risk-scoring, quarantine, and execution-overwriting patterns.
+> 2. **Domain Reference Implementations (`[DOMAIN REFERENCE]`):** Sections 3.1, 3.2, 3.8, and Phases 2–4 implement the **Real Estate Deal Desk & Audit Engine** domain. When adapting this blueprint, engineers customize the domain configuration block, canonical `ActionType` Literal Enum, deterministic execution templates, and heuristic rules while preserving the underlying risk-scoring, quarantine, and execution-overwriting patterns.
 
 ---
 
@@ -63,7 +64,7 @@ You are acting as a **Principal AI Systems Architect, Lead SRE, and Staff Securi
 - **Primary AI Reasoning Engine:** Google Gemini (primary model ID dynamically loaded from `GEMINI_MODEL_NAME`, default `gemini-3.8-flash-high`, never hardcoded in client logic) configured with dynamic `thinkingConfig.thinkingBudget` (default: 2048) and native constrained decoding via `generationConfig.responseSchema`. Capped at a maximum output token ceiling of **8192 tokens** per request (`maxOutputTokens=8192`).
 - **RAM Protection Guardrail:** If active context graphs and reasoning buffers risk breaching the 2048MB RAM ceiling, the engine must proactively drop the active reasoning round and fall back to Secondary or Tertiary engines.
 - **API Gateway & Transports:** `fastapi` + `uvicorn` (async non-blocking endpoints, line-delimited `stdio` JSON-RPC 2.0, and authenticated Server-Sent Events `/sse`). Enforces a strict **10MB incoming body-size ceiling** returning HTTP 413 Payload Too Large / JSON-RPC error on breach.
-- **Persistence & Mutex Locking:** SQLite in WAL mode (`PRAGMA journal_mode=WAL;`) with cross-platform write-only file locking (`filelock.FileLock`) preserving MVCC for concurrent non-blocking reads.
+- **Hybrid RAG Vector Store & Persistence:** PostgreSQL 16 + `pgvector` (for semantic + SQL hybrid search over Seller Disclosures, Home Inspections, HOA Bylaws, and Property Comps) alongside SQLite in WAL mode (`PRAGMA journal_mode=WAL;`, `data/real_ledger.db`) with cross-platform write-only file locking (`filelock.FileLock`) preserving MVCC for concurrent non-blocking reads, tamper-evident audit logging, and zero-dependency CI/CD execution.
 - **Observability:** OpenTelemetry API/SDK (`opentelemetry-api`, `opentelemetry-sdk`) with structured JSON logging and access-log secret filters.
 - **Code Quality:** `ruff` (linting and formatting), `mypy` (strict static typing), `pytest` + `pytest-asyncio` + `pytest-cov` ($\ge 90\%$ coverage gate) with mandatory **`pytest-timeout`** (`timeout = 15`, `timeout_method = "thread"`) configured in `pyproject.toml` from Phase 1.1 so no async generator, SQLite lock, or background daemon thread can ever hang CI/CD indefinitely.
 
@@ -71,17 +72,16 @@ You are acting as a **Principal AI Systems Architect, Lead SRE, and Staff Securi
 
 ## 3. Non-Negotiable Architectural & Security Invariants
 
-### 1. [DOMAIN REFERENCE: CLOUD FINOPS] Calibrated Safety Enforcement, Strict Action Enum & Quarantine Pattern
+### 1. [DOMAIN REFERENCE: REAL ESTATE DEAL DESK] Calibrated Safety Enforcement, Strict Action Enum & Quarantine Pattern
 Every action proposed by the system must be scored on a 1–5 Safety Risk scale and strictly validated against the canonical `ActionType` Enum:
-`ActionType = Literal["TERMINATE_INSTANCE", "STOP_INSTANCE", "MODIFY_INSTANCE_TYPE", "MODIFY_S3_LIFECYCLE", "DELETE_EBS_VOLUME", "RELEASE_EIP", "ENABLE_INTELLIGENT_TIERING"]`
+`ActionType = Literal["APPROVE_DEAL_BRIEF", "FLAG_DISCLOSURE_CONTRADICTION", "ESCALATE_FLOOD_ZONE_RISK", "REJECT_UNDERWRITING_MATH", "QUARANTINE_FOR_BROKER_REVIEW"]`
 - **Strict Enum Allowlist:** If the LLM generates a target action outside this valid Enum allowlist, the `GuardrailEngine` must immediately reject the payload fail-closed and quarantine the action (`quarantined=True`, `quarantine_reason="INVALID_ACTION_ENUM_TYPE"`).
 - **Quarantine on Missing Mitigation:** Any action with Safety Risk Score $\ge 3$ lacking explicit, validated automated mitigations and deterministic rollback procedures must be quarantined (`quarantined=True`, `quarantine_reason="MISSING_MANDATORY_ROLLBACK"`). Never silently inject generic templates or execute unmitigated high-risk actions.
 
-### 2. [DOMAIN REFERENCE: CLOUD FINOPS] Deterministic Execution Overwriting (Zero-Hallucination Guardrail)
-To eliminate AI hallucination vulnerabilities in cloud infrastructure operations, LLMs must never synthesize executable commands directly. The `GuardrailEngine` must unconditionally overwrite `execution_payload["iam_policy"]`, `execution_payload["aws_cli"]`, and `execution_payload["rollback"]` using deterministic Python functions mapped strictly to the internal `ActionType` matrix:
-- IAM policies must validate standard AWS ARNs (`arn:aws:ec2:*:*:instance/{res_id}`, `arn:aws:s3:::{res_id}`, etc.).
-- Wildcard permissions (`"Action": "*"`, `"Resource": "*"`) are strictly forbidden.
-- Unknown resource types, unallowlisted actions, or invalid identifiers must raise an immediate `ValueError` and trigger fail-closed quarantine.
+### 2. [DOMAIN REFERENCE: REAL ESTATE DEAL DESK] Deterministic Execution Overwriting (Zero-Hallucination Guardrail)
+To eliminate AI hallucination vulnerabilities in real estate deal desk operations, LLMs must never synthesize executable CRM payloads or bypass PII controls directly. The `GuardrailEngine` must unconditionally overwrite `execution_payload["crm_sync_payload"]`, `execution_payload["broker_escalation_notice"]`, and `execution_payload["rollback"]` using deterministic Python templates mapped strictly to the internal `ActionType` matrix:
+- Never allow the LLM to synthesize raw CRM API payloads or bypass PII masking (e.g., seller/buyer SSNs, account numbers, and personal contact fields must remain masked).
+- Unknown property/deal identifiers, unallowlisted actions, or invalid compliance parameters must raise an immediate `ValueError` and trigger fail-closed quarantine.
 
 ### 3. [UNIVERSAL CORE] Full-Payload Cryptographic HMAC-SHA256 Signing, Anti-Replay & Canonical Serialization
 All remediation plans and webhook payloads must be cryptographically sealed before persistence or transmission to guarantee absolute tamper-evidence and replay immunity:
@@ -105,10 +105,10 @@ All incoming requests over HTTP/SSE must authenticate against `MCP_API_KEY` via 
 The system must guarantee 100% evaluation uptime through a tiered fallback cascade:
 1. **Primary:** Gemini 3.8 Flash High with exponential backoff and jitter (3 attempts on HTTP 429/503), dynamic `thinkingBudget=2048`, and output hard-capped at 8192 tokens per request (`maxOutputTokens=8192`).
 2. **Secondary:** OpenRouter/OpenAI-compatible client (e.g., Qwen 2.5 Coder 32B), automatically stripping `<think>...</think>` internal reasoning tags and markdown code blocks before JSON decoding.
-3. **Tertiary:** Deterministic SRE Heuristics engine executing offline rules (guaranteeing zero-cost GitHub CI/CD execution and 100% uptime during total AI API outages).
+3. **Tertiary:** Deterministic Real Estate Underwriting & Contradiction Heuristics engine executing offline rules (guaranteeing zero-cost GitHub CI/CD execution and 100% uptime during total AI API outages).
 - **Total Exception Cascade Guarantee:** Primary reasoning must be wrapped in an exhaustive exception handler. **Any** exception during Primary evaluation—including `httpx.TimeoutException`, `httpx.HTTPStatusError`, `json.JSONDecodeError`, `pydantic.ValidationError`, Protobuf parsing errors, empty/null model outputs, or RAM ceiling watchdog triggers—must be recorded in telemetry and immediately cascade to Secondary. Any failure in Secondary must cascade cleanly to Tertiary, with zero unhandled crashes.
 - **RAM Ceiling Watchdog:** If the structural evaluation context graph combined with token buffering runs a calculated hazard of breaching 1750MB (85–88% of the 2048MB RAM ceiling), the engine must proactively cancel the generation turn and immediately drop down to the secondary or tertiary engine paths.
-- **Deterministic Static Data Catalog Fallback:** If `config/instance_mappings.json` is missing, corrupted, unreadable, or fails schema validation, the system must immediately raise a custom `CatalogNotFoundError` and automatically route execution to the Tertiary Deterministic Heuristics engine. Quiet fallbacks (such as defaulting to $0.0 savings or emitting an unhandled warning) are strictly forbidden.
+- **Deterministic Static Data Catalog Fallback:** If `config/underwriting_thresholds.json` is missing, corrupted, unreadable, or fails schema validation, the system must immediately raise a custom `CatalogNotFoundError` and automatically route execution to the Tertiary Deterministic Heuristics engine. Quiet fallbacks (such as defaulting to $0.0 or emitting an unhandled warning) are strictly forbidden.
 
 ### 6. [UNIVERSAL CORE] SQLite WAL Lock Isolation, Async Thread Offloading & Checkpoint Lifecycle
 All SQLite database and JSONL ledger operations must enforce strict concurrency isolation:
@@ -121,12 +121,12 @@ All SQLite database and JSONL ledger operations must enforce strict concurrency 
 - All untrusted input data, external metrics, and freeform resource tags passed to LLM reasoning prompts must be sanitized and enclosed inside `<untrusted_telemetry_data>` XML-style delimiters.
 - Prompt file loaders must strictly enforce `Path.is_relative_to(prompts_dir)` to prevent path traversal attacks.
 
-### 8. [DOMAIN REFERENCE: CLOUD FINOPS] Reference Heuristic Guardrails & Safety Floors
+### 8. [DOMAIN REFERENCE: REAL ESTATE DEAL DESK] Deterministic Underwriting, Contradiction & Geo-Compliance Guardrails
 In multi-round evaluation or deliberation loops, stakeholder votes and state maps must be reset upon round increment. Heuristic engines must enforce hard domain safeguards:
-- **Unicode NFKC Normalization:** All inbound tag keys, tag values, and principal/resource identifiers must pass through `unicodedata.normalize("NFKC", val).strip().casefold()` prior to allowlist, risk-matrix, or protected-identity comparisons to block fullwidth homoglyph, zero-width, and non-breaking space (`\u00a0`) bypasses.
-- **EC2 Memory Floor:** Abort downsizing if `memory_utilization_avg_pct > 65.0\%` to protect against OOM crashes.
-- **Commitment Awareness:** Zero out projected savings if resources are covered by `reserved` or `savings_plan` commitments.
-- **S3 Object Size Threshold:** Require average object size $\ge 128\text{ KB}$ before recommending `INTELLIGENT_TIERING` to avoid per-object monitoring fee penalties.
+- **Unicode NFKC Normalization:** All inbound property identifiers, disclosure fields, and principal/entity names must pass through `unicodedata.normalize("NFKC", val).strip().casefold()` prior to allowlist, risk-matrix, or protected-identity comparisons to block fullwidth homoglyph, zero-width, and non-breaking space (`\u00a0`) bypasses.
+- **Deterministic Underwriting Engine (`underwriting.py`):** Compute exact Python formulas for Cap Rate ($\text{NOI} / \text{Purchase Price}$), Cash-on-Cash Return ($\text{Annual Pre-Tax Cash Flow} / \text{Total Cash Invested}$), and Monthly PITI + HOA. Flag `REJECT_UNDERWRITING_MATH` if Cap Rate $< 5.5\%$ or Cash-on-Cash $< 7.0\%$ for investment deals.
+- **Cross-Document Contradiction Rules (`contradiction_rules.py`):** Detect mismatches between Seller Disclosures and Home Inspections/HOA Bylaws (e.g., water intrusion, foundation defects, roof age delta $> 3$ years, unpermitted work, HOA rental bans) and flag `FLAG_DISCLOSURE_CONTRADICTION`.
+- **Geo/FEMA Flood Compliance (`geo_compliance.py`):** Flag `ESCALATE_FLOOD_ZONE_RISK` (Risk Score 4) for FEMA Flood Zones `AE` or `VE`.
 
 ### 9. [UNIVERSAL CORE] OpenAPI 3.0 Strict Schema Sanitization (Allowlist Protobuf Compliance)
 When binding Pydantic schemas to Gemini `responseSchema`:
@@ -139,7 +139,7 @@ When binding Pydantic schemas to Gemini `responseSchema`:
 
 ### 10. [UNIVERSAL CORE] Cloud-Native Volume Portability, 2048MB RAM Ceiling & Audit Log Quotas
 - All storage paths (`DB_PATH`, `AUDIT_LOG_DIR`) must be configurable via environment variables.
-- In containerized environments, the entire process must execute as a non-root user (`sentinel:sentinel`, UID 10001) and stay strictly within a **2048MB RAM ceiling** (suitable for Standard Enterprise Cloud (AWS / Azure / Kubernetes)).
+- In containerized environments, the entire process must execute as a non-root user (`sentinel:sentinel`, UID 10001), stay strictly within a **2048MB RAM ceiling**, and be packaged for **Multi-Cloud Container Portability** across **AWS (ECS/Fargate), Microsoft Azure (Container Apps / AKS), and Google Cloud (Cloud Run)** with environment-driven secrets and database connections.
 - **Audit Log Rotation & Storage Retention Quota:** To prevent disk exhaustion on Standard Enterprise Cloud (AWS / Azure / Kubernetes) storage (e.g. 8GB–20GB root volumes), `audit_logs/` JSONL files must enforce daily rotation (`audit-YYYY-MM-DD.jsonl`), a 50MB per-file ceiling, and automated retention pruning (`AUDIT_LOG_MAX_RETENTION_DAYS=30`, cumulative storage cap of 500MB via `AUDIT_LOG_MAX_SIZE_MB=500`).
 
 ### 11. [UNIVERSAL CORE] Centralized Modular Prompt Registry (`modular_prompt.md`)
@@ -173,7 +173,7 @@ Dumping unindexed, raw multi-megabyte log files, large CSVs, or whole database d
 - **API Versioning & Protocol Negotiation:** All HTTP/SSE endpoints must support versioned routing prefixed with `/v1/` (`/v1/sse`, `/v1/messages`, `/v1/health`) alongside root backward-compatibility aliases (`/sse`, `/messages`, `/health`). For MCP transports (`stdio` and `SSE`), the server must implement protocol version negotiation during initialization (`initialize` method responding with supported protocol versions, e.g. `2024-11-05`), rejecting incompatible protocol major versions with JSON-RPC error code `-32602`.
 
 ### MCP Resources & Prompts Namespace
-- All resource URIs must use the project prefix: `dealdesk://...` (e.g., `dealdesk://audit/ledger`, `dealdesk://policies/risk-matrix`, `dealdesk://config/instance-mappings`, `dealdesk://runbooks/waste-audit`).
+- All resource URIs must use the project prefix: `dealdesk://...` (`dealdesk://audit/ledger`, `dealdesk://policies/risk-matrix`, `dealdesk://config/underwriting-thresholds`, `dealdesk://runbooks/deal-audit`).
 - MCP prompts must be registered with typed argument schemas and descriptive runbooks.
 
 ---
@@ -203,7 +203,7 @@ Before any code changes are signed off for production, the repository must under
 
 1. **Prerequisite:** 100% of automated unit, integration, and security tests must pass cleanly.
 2. **Adversarial Red-Team Prompting:** Export core schemas, prompt templates, guardrail modules, and documentation, and submit them to secondary frontier models (Claude 3.7/4 Sonnet, OpenAI o3/GPT-4o, Qwen 2.5 Coder 32B) with the following audit mandate:
-   > *"Act as an Adversarial Principal Security Engineer and Lead SRE. Review these schemas, heuristics, and execution paths. Identify subtle race conditions, silent failure modes, prompt injection bypasses, edge-case arithmetic bugs, or FinOps pricing traps."*
+   > *"Act as an Adversarial Principal Security Engineer and Lead SRE. Review these schemas, heuristics, and execution paths. Identify subtle race conditions, silent failure modes, prompt injection bypasses, edge-case arithmetic bugs, or underwriting/compliance traps."*
 3. **Finding Conversion:** Every verified finding must be converted into an automated regression test in `tests/` before deploying the fix. No finding may be closed through documentation changes alone.
 
 ---
