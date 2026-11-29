@@ -36,8 +36,10 @@ def _make_settings(
         environment=environment,  # type: ignore[arg-type]
         require_auth=require_auth,
         mcp_api_key=mcp_api_key,
-        plan_signing_secret="test-signing-secret-0123456789abcdef",
-        real_estate_deal_desk_mcp_webhook_secret="test-webhook-secret-0123456789abcdef",
+        plan_signing_secret="test-signing-secret-0123456789abcdef",  # pragma: allowlist secret
+        real_estate_deal_desk_mcp_webhook_secret=(
+            "test-webhook-secret-0123456789abcdef"  # pragma: allowlist secret
+        ),
         db_path=tmp_path / "ledger.db",
         audit_log_dir=tmp_path / "audit_logs",
         underwriting_thresholds_path=Path("config/underwriting_thresholds.json"),

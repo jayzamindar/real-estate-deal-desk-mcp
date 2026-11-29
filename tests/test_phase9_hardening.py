@@ -160,7 +160,7 @@ def test_sse_auth_header_and_query_param_and_fail_closed(tmp_path: Path) -> None
     authed = Settings(
         environment="production",
         require_auth=True,
-        mcp_api_key="super-secret-api-key-999",
+        mcp_api_key="super-secret-api-key-999",  # pragma: allowlist secret
         plan_signing_secret="prod-secret-xyz-123",
         real_estate_deal_desk_mcp_webhook_secret="prod-webhook-xyz-123",
         db_path=tmp_path / "authed.db",
