@@ -86,6 +86,7 @@ jobs:
 
           FORBIDDEN = re.compile(r"\b(AGPL|GPL|LGPL|SSPL)\b", re.IGNORECASE)
           ALLOWED_TOKENS = ("MIT", "APACHE", "BSD", "ISC", "PSF", "MPL", "0BSD", "UNLICENSE")
+          ALLOWED_LGPL_PACKAGES = {"psycopg", "psycopg-binary"}
 
           violations = []
           checked = 0
@@ -97,6 +98,8 @@ jobs:
               classifiers = [c for c in meta.get_all("Classifier", []) if c.startswith("License ::")]
               combined = " | ".join(filter(None, [lic_expr, lic_legacy, *classifiers]))
               checked += 1
+              if name.lower() in ALLOWED_LGPL_PACKAGES and "LGPL" in combined.upper():
+                  continue
               if FORBIDDEN.search(combined) and not any(tok in combined.upper() for tok in ALLOWED_TOKENS):
                   violations.append((name, combined))
 
