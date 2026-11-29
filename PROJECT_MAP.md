@@ -24,9 +24,9 @@
 - `heuristics/` - `DeterministicHeuristicsEngine`, underwriting, contradictions, FEMA.
 - `guardrails/` - `GuardrailEngine`, `score_action_risk`, quarantine, PII masking, HMAC.
 - `reasoner/` - `GeminiReasonerClient`, `OpenRouterFallbackClient`, `clean_gemini_schema`.
-- `ledger/` - `AuditLedgerStore` (SQLite WAL write-only `FileLock` + MVCC read-bypass).
+- `ledger/` - `AuditLedgerStore` (SQLite WAL write-only `FileLock`, MVCC read-bypass, JSONL rotation/pruning).
 - `mcp/` - `MCPProtocolHandler`, `run_stdio_loop` (JSON-RPC 2.0), & `create_app` (FastAPI `/v1/sse` + 10MB guard).
-- `observability.py` - `TelemetryManager`, `SensitiveQueryParamFilter`, stderr logging.
+- `observability.py` - `TelemetryManager`, `trace_span`, `SensitiveQueryParamFilter`, stderr logging.
 - `cli.py` - Click CLI (`audit`, `serve-stdio`, `serve-sse`).
 
 ## Test Suite Layout (`tests/`)

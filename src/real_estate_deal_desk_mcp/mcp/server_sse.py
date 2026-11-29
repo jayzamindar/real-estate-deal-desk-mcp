@@ -147,6 +147,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     break
                 await asyncio.sleep(0.02)
             await asyncio.to_thread(handler.ledger.checkpoint, "TRUNCATE")
+            handler.telemetry.shutdown()
 
             if threading.current_thread() is threading.main_thread():
                 for sig, prev in previous_handlers.items():

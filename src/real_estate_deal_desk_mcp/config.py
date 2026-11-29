@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://postgres:postgres@localhost:5432/real_estate_deal_desk"
     db_path: Path = Path("data/real_ledger.db")
     audit_log_dir: Path = Path("audit_logs")
+    audit_log_max_retention_days: int = Field(default=30, ge=1)
+    audit_log_max_size_mb: int = Field(default=500, ge=1)
+    audit_log_max_file_mb: int = Field(default=50, ge=1)
+    wal_checkpoint_threshold_mb: int = Field(default=50, ge=1)
     filelock_timeout_sec: float = Field(default=10.0, gt=0.0)
     underwriting_thresholds_path: Path = Path("config/underwriting_thresholds.json")
 

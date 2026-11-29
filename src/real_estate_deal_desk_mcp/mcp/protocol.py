@@ -19,6 +19,7 @@ from real_estate_deal_desk_mcp.models.audit import AuditLedgerEntry, IngestionRe
 from real_estate_deal_desk_mcp.models.deal_packet import DealPacket
 from real_estate_deal_desk_mcp.models.enums import normalize_identifier
 from real_estate_deal_desk_mcp.models.remediation import DealBriefPlan
+from real_estate_deal_desk_mcp.observability import TelemetryManager, get_default_telemetry
 from real_estate_deal_desk_mcp.rag.store import HybridRAGStore, build_chunks_from_packet
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
@@ -84,12 +85,21 @@ class MCPProtocolHandler:
         self,
         settings: Settings | None = None,
         ledger_store: AuditLedgerStore | None = None,
+        telemetry: TelemetryManager | None = None,
     ) -> None:
         self._settings = settings or get_settings()
+        self._telemetry = telemetry or get_default_telemetry()
         self._ledger = ledger_store or AuditLedgerStore(
             db_path=self._settings.db_path,
             audit_log_dir=self._settings.audit_log_dir,
             filelock_timeout_sec=self._settings.filelock_timeout_sec,
+            max_file_bytes=self._settings.audit_log_max_file_mb * 1024 * 1024,
+            max_retention_days=self._settings.audit_log_max_retention_days,
+            max_total_bytes=self._settings.audit_log_max_size_mb * 1024 * 1024,
+            wal_checkpoint_threshold_bytes=(
+                self._settings.wal_checkpoint_threshold_mb * 1024 * 1024
+            ),
+            telemetry=self._telemetry,
         )
         self._rag_store = HybridRAGStore(self._settings.database_url)
         self._heuristics = DeterministicHeuristicsEngine(
@@ -102,6 +112,11 @@ class MCPProtocolHandler:
         )
         self._packets: dict[str, DealPacket] = {}
         self._persisted_keys: set[str] = set()
+
+    @property
+    def telemetry(self) -> TelemetryManager:
+        """Return the configured TelemetryManager."""
+        return self._telemetry
 
     @property
     def ledger(self) -> AuditLedgerStore:
@@ -119,29 +134,32 @@ class MCPProtocolHandler:
         method = payload.get("method")
         params = payload.get("params") or {}
 
-        if method == "notifications/initialized":
-            return None
+        with self._telemetry.trace_span("mcp.request", {"mcp.method": str(method)}):
+            self._telemetry.mcp_requests_total.add(1, {"method": str(method)})
 
-        if method == "initialize":
-            return self._handle_initialize(request_id)
+            if method == "notifications/initialized":
+                return None
 
-        if method == "ping":
-            return _jsonrpc_result(request_id, {})
+            if method == "initialize":
+                return self._handle_initialize(request_id)
 
-        if method == "tools/list":
-            return self._handle_tools_list(request_id)
+            if method == "ping":
+                return _jsonrpc_result(request_id, {})
 
-        if method == "tools/call":
-            return self._handle_tools_call(request_id, params)
+            if method == "tools/list":
+                return self._handle_tools_list(request_id)
 
-        if method == "prompts/list":
-            return self._handle_prompts_list(request_id)
+            if method == "tools/call":
+                return self._handle_tools_call(request_id, params)
 
-        if method == "prompts/get":
-            return self._handle_prompts_get(request_id, params)
+            if method == "prompts/list":
+                return self._handle_prompts_list(request_id)
 
-        if method == "resources/list":
-            return self._handle_resources_list(request_id)
+            if method == "prompts/get":
+                return self._handle_prompts_get(request_id, params)
+
+            if method == "resources/list":
+                return self._handle_resources_list(request_id)
 
         if method == "resources/read":
             return self._handle_resources_read(request_id, params)
@@ -293,15 +311,18 @@ class MCPProtocolHandler:
 
     def ingest_deal_packet(self, packet: DealPacket) -> IngestionResult:
         """Index a DealPacket into bounded RAG chunks and register it for audit."""
-        chunks = build_chunks_from_packet(packet)
-        self._packets[packet.deal_id] = packet
-        doc_types: list[str] = sorted({str(chunk.doc_type) for chunk in chunks})
-        return IngestionResult(
-            deal_id=packet.deal_id,
-            chunks_ingested=len(chunks),
-            doc_types=doc_types,
-            status="ingested",
-        )
+        with self._telemetry.trace_span("rag.ingest_deal_packet", {"deal_id": packet.deal_id}):
+            chunks = build_chunks_from_packet(packet)
+            self._packets[packet.deal_id] = packet
+            self._ledger.record_packet_processed()
+            self._telemetry.rag_searches_total.add(1, {"operation": "ingest"})
+            doc_types: list[str] = sorted({str(chunk.doc_type) for chunk in chunks})
+            return IngestionResult(
+                deal_id=packet.deal_id,
+                chunks_ingested=len(chunks),
+                doc_types=doc_types,
+                status="ingested",
+            )
 
     def audit_property_deal(self, deal_id: str, dry_run: bool = False) -> DealBriefPlan:
         """Evaluate an ingested DealPacket and optionally persist audit ledger events."""
@@ -310,8 +331,18 @@ class MCPProtocolHandler:
             raise KeyError(f"Deal packet not found for deal_id='{normalized_id}'.")
 
         packet = self._packets[normalized_id]
-        raw_plan = self._heuristics.evaluate(packet)
-        signed_plan = self._guardrails.apply(raw_plan, dry_run=dry_run)
+        with self._telemetry.trace_span("heuristics.evaluate", {"deal_id": normalized_id}):
+            raw_plan = self._heuristics.evaluate(packet)
+            self._telemetry.heuristics_evaluations_total.add(1, {"deal_id": normalized_id})
+
+        with self._telemetry.trace_span("guardrails.apply", {"deal_id": normalized_id}):
+            signed_plan = self._guardrails.apply(raw_plan, dry_run=dry_run)
+            self._telemetry.guardrail_plans_signed_total.add(1)
+            quarantined_count = sum(1 for action in signed_plan.actions if action.quarantined)
+            if quarantined_count:
+                self._telemetry.guardrail_quarantines_total.add(quarantined_count)
+
+        self._ledger.record_property_audited()
         if not dry_run:
             self._record_plan_events(signed_plan, event_type="deal_audited")
         return signed_plan
@@ -331,12 +362,22 @@ class MCPProtocolHandler:
             raise KeyError(f"Deal packet not found for deal_id='{normalized_id}'.")
 
         packet = self._packets[normalized_id]
-        raw_plan = self._heuristics.evaluate(packet, plan_id=normalized_key)
-        signed_plan = self._guardrails.apply(
-            raw_plan,
-            idempotency_key=normalized_key,
-            dry_run=dry_run,
-        )
+        with self._telemetry.trace_span("heuristics.evaluate", {"deal_id": normalized_id}):
+            raw_plan = self._heuristics.evaluate(packet, plan_id=normalized_key)
+            self._telemetry.heuristics_evaluations_total.add(1, {"deal_id": normalized_id})
+
+        with self._telemetry.trace_span("guardrails.apply", {"deal_id": normalized_id}):
+            signed_plan = self._guardrails.apply(
+                raw_plan,
+                idempotency_key=normalized_key,
+                dry_run=dry_run,
+            )
+            self._telemetry.guardrail_plans_signed_total.add(1)
+            quarantined_count = sum(1 for action in signed_plan.actions if action.quarantined)
+            if quarantined_count:
+                self._telemetry.guardrail_quarantines_total.add(quarantined_count)
+
+        self._ledger.record_property_audited()
         if not dry_run and normalized_key not in self._persisted_keys:
             self._record_plan_events(signed_plan, event_type="deal_brief_generated")
             self._persisted_keys.add(normalized_key)
