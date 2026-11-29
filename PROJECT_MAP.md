@@ -41,4 +41,4 @@
 - `test_ledger.py` - SQLite WAL MVCC read-bypass, migrations, JSONL rotation.
 - `test_cli.py` - Click CLI (`--version`, `audit --dry-run`, `serve-stdio`, `serve-sse`).
 - `test_deployment.py` - Production compose, AWS/Azure/GCP manifests, deploy script, `/ready` probe.
-- `test_phase9_hardening.py` - Canonical HMAC-SHA256, 300s TTL, NFKC normalization.
+- `test_phase9_hardening.py` - Phase 9 security regression suite (SSE auth, 10MB guard, HMAC/TTL/NFKC, heuristics, quarantine/PII, Gemini schema, OpenRouter).

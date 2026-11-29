@@ -63,3 +63,10 @@ CREATE EXTENSION IF NOT EXISTS vector;
 postgresql://<user>:<password>@<managed-pg-host>:5432/<db_name>?sslmode=require
 ```
 Never commit credentials to manifests or `.env` files; inject `DATABASE_URL`, `PLAN_SIGNING_SECRET`, `MCP_API_KEY`, `REAL_ESTATE_DEAL_DESK_MCP_WEBHOOK_SECRET`, and `GEMINI_API_KEY` exclusively through secret manager references.
+
+---
+
+## 5. SecOps Advisory: Query Parameter API Key Logging & Redaction
+
+- **Prefer Header Authentication:** In production (`ENVIRONMENT=production`, `REQUIRE_AUTH=true`), always authenticate SSE and JSON-RPC requests using `Authorization: Bearer <key>` or `X-API-Key: <key>` headers rather than `?apiKey=<key>` query parameters. Reverse proxies, CDNs, and cloud load balancers (AWS ALB, Azure Front Door, Google Cloud Load Balancing) frequently log full request URIs—including query strings—in plaintext access logs.
+- **Application-Layer Redaction:** When `?apiKey=` is used by legacy SSE clients, `SensitiveQueryParamFilter` (`src/real_estate_deal_desk_mcp/observability.py`) is attached to both `real_estate_deal_desk_mcp` and `uvicorn.access` loggers to scrub `?apiKey=...` to `?apiKey=***` before log emission. Ensure upstream ingress/WAF access logs also strip or mask `apiKey` query parameters.
