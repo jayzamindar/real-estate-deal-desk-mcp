@@ -15,6 +15,7 @@
 - `docs/TRD.md` - `pgvector` + SQLite WAL trade-offs, Pydantic/MCP contracts, NFRs.
 - `docs/ARCHITECTURE.md` - C4 container & sequence diagrams, subsystem boundaries.
 - `pyproject.toml` / `requirements.lock` / `.env.example` - PEP 517/621 packaging, pinned deps, env template.
+- `modular_prompt.md` & `prompts/modules/` - Hierarchical PromptOps registry and domain prompt modules.
 
 ## Core Package Layout (`src/real_estate_deal_desk_mcp/`)
 - `config.py` - `Settings`, `get_settings()`, `CatalogNotFoundError`, fail-closed checks.
