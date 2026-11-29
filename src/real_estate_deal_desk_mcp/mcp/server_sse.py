@@ -2,18 +2,84 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import hmac
-from collections.abc import Awaitable, Callable
+import json
+import signal
+import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request, Response, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from real_estate_deal_desk_mcp import __version__
 from real_estate_deal_desk_mcp.config import Settings, get_settings
+from real_estate_deal_desk_mcp.mcp.protocol import (
+    MCP_PROTOCOL_VERSION,
+    MCPProtocolHandler,
+    jsonrpc_error,
+)
 from real_estate_deal_desk_mcp.observability import configure_logging
 
 
 class _PayloadTooLargeError(Exception):
     """Internal sentinel raised when streaming request body exceeds max_bytes."""
+
+
+class MaxBodySizeMiddleware:
+    """Pure ASGI dual-layer body-size guard (Content-Length + streaming chunk counter)."""
+
+    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
+        self._app = app
+        self._max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+
+        for header_name, header_value in scope.get("headers", ()):
+            if header_name.lower() == b"content-length":
+                try:
+                    if int(header_value.decode("ascii")) > self._max_bytes:
+                        resp = JSONResponse(
+                            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                            content={"detail": "Payload exceeds 10MB limit."},
+                        )
+                        await resp(scope, receive, send)
+                        return
+                except (UnicodeDecodeError, ValueError):
+                    resp = JSONResponse(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        content={"detail": "Invalid Content-Length header."},
+                    )
+                    await resp(scope, receive, send)
+                    return
+
+        received = 0
+
+        async def bounded_receive() -> Message:
+            nonlocal received
+            message = await receive()
+            if message.get("type") == "http.request":
+                body_chunk = message.get("body", b"")
+                if isinstance(body_chunk, (bytes, bytearray)):
+                    received += len(body_chunk)
+                    if received > self._max_bytes:
+                        raise _PayloadTooLargeError()
+            return message
+
+        try:
+            await self._app(scope, bounded_receive, send)
+        except _PayloadTooLargeError:
+            resp = JSONResponse(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                content={"detail": "Streaming payload exceeds 10MB limit."},
+            )
+            await resp(scope, receive, send)
 
 
 def verify_api_key(request: Request, settings: Settings) -> None:
@@ -24,7 +90,7 @@ def verify_api_key(request: Request, settings: Settings) -> None:
     if not auth_required and not configured_key:
         return
 
-    if not configured_key:
+    if not configured_key or Settings._is_placeholder_secret(configured_key):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="MCP_API_KEY is not configured.",
@@ -50,50 +116,52 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI SSE MCP application."""
     active_settings = settings or get_settings()
     configure_logging()
-    app = FastAPI(title="Real Estate Deal Desk MCP", version="0.1.0")
+    handler = MCPProtocolHandler(settings=active_settings)
     max_bytes = active_settings.max_payload_size_bytes
 
-    @app.middleware("http")
-    async def enforce_max_body_size(
-        request: Request,
-        call_next: Callable[[Request], Awaitable[Response]],
-    ) -> Response:
-        content_length = request.headers.get("content-length")
-        if content_length is not None:
-            try:
-                if int(content_length) > max_bytes:
-                    return JSONResponse(
-                        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-                        content={"detail": "Payload exceeds 10MB limit."},
-                    )
-            except ValueError:
-                return JSONResponse(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    content={"detail": "Invalid Content-Length header."},
-                )
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        drain_event = asyncio.Event()
+        app.state.drain_event = drain_event
+        app.state.active_sse_streams = 0
+        app.state.protocol_handler = handler
 
-        received = 0
-        original_receive = request._receive
+        previous_handlers: dict[signal.Signals, object] = {}
+        if threading.current_thread() is threading.main_thread():
+            loop = asyncio.get_running_loop()
 
-        async def bounded_receive() -> dict[str, object]:
-            nonlocal received
-            message = await original_receive()
-            if message.get("type") == "http.request":
-                body_chunk = message.get("body", b"")
-                if isinstance(body_chunk, (bytes, bytearray)):
-                    received += len(body_chunk)
-                    if received > max_bytes:
-                        raise _PayloadTooLargeError()
-            return message  # type: ignore[return-value]
+            def _trigger_drain(signum: int, _frame: object) -> None:
+                loop.call_soon_threadsafe(drain_event.set)
 
-        request._receive = bounded_receive
+            for sig in (signal.SIGINT, signal.SIGTERM):
+                with contextlib.suppress(ValueError, OSError, RuntimeError):
+                    previous_handlers[sig] = signal.getsignal(sig)
+                    signal.signal(sig, _trigger_drain)
+
         try:
-            return await call_next(request)
-        except _PayloadTooLargeError:
-            return JSONResponse(
-                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-                content={"detail": "Streaming payload exceeds 10MB limit."},
-            )
+            yield
+        finally:
+            drain_event.set()
+            for _ in range(10):
+                if app.state.active_sse_streams <= 0:
+                    break
+                await asyncio.sleep(0.02)
+            await asyncio.to_thread(handler.ledger.checkpoint, "TRUNCATE")
+
+            if threading.current_thread() is threading.main_thread():
+                for sig, prev in previous_handlers.items():
+                    with contextlib.suppress(ValueError, OSError, RuntimeError):
+                        signal.signal(sig, prev)  # type: ignore[arg-type]
+
+    app = FastAPI(
+        title="Real Estate Deal Desk MCP",
+        version=__version__,
+        lifespan=lifespan,
+    )
+    app.state.drain_event = asyncio.Event()
+    app.state.active_sse_streams = 0
+    app.state.protocol_handler = handler
+    app.add_middleware(MaxBodySizeMiddleware, max_bytes=max_bytes)
 
     @app.get("/health")
     @app.get("/v1/health")
@@ -102,14 +170,61 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/sse")
     @app.get("/v1/sse")
-    async def sse_endpoint(request: Request) -> dict[str, str]:
+    async def sse_endpoint(request: Request) -> StreamingResponse:
         verify_api_key(request, active_settings)
-        return {"status": "sse_ready", "protocolVersion": "2024-11-05"}
+        messages_path = "/v1/messages" if request.url.path.startswith("/v1/") else "/messages"
+        drain_event: asyncio.Event = app.state.drain_event
+
+        async def event_stream() -> AsyncIterator[str]:
+            app.state.active_sse_streams += 1
+            try:
+                yield f"event: endpoint\ndata: {messages_path}\n\n"
+                ready_payload = json.dumps(
+                    {"status": "sse_ready", "protocolVersion": MCP_PROTOCOL_VERSION}
+                )
+                yield f"event: ready\ndata: {ready_payload}\n\n"
+
+                while not drain_event.is_set():
+                    if await request.is_disconnected():
+                        break
+                    try:
+                        await asyncio.wait_for(drain_event.wait(), timeout=0.1)
+                    except TimeoutError:
+                        continue
+            finally:
+                app.state.active_sse_streams = max(0, app.state.active_sse_streams - 1)
+
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @app.post("/messages")
     @app.post("/v1/messages")
-    async def messages_endpoint(request: Request) -> dict[str, str]:
+    async def messages_endpoint(request: Request) -> Response:
         verify_api_key(request, active_settings)
-        return {"status": "accepted"}
+        raw_body = await request.body()
+        try:
+            payload = json.loads(raw_body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content=jsonrpc_error(None, -32700, f"Parse error: {exc}"),
+            )
+
+        if not isinstance(payload, dict):
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content=jsonrpc_error(None, -32600, "Invalid JSON-RPC request object."),
+            )
+
+        response = await handler.handle_request_async(payload)
+        if response is None:
+            return Response(status_code=status.HTTP_202_ACCEPTED)
+        return JSONResponse(content=response)
 
     return app
+
+
+__all__ = ["MaxBodySizeMiddleware", "create_app", "verify_api_key"]

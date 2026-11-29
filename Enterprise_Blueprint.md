@@ -124,24 +124,24 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
 ### Phase 5: [UNIVERSAL CORE] Dual-Transport Model Context Protocol (MCP) Expansion
 *Goal: Provide full protocol compliance across both local desktop agents and remote agent gateways.*
 
-- [ ] **5.1 Standard I/O Transport with UTF-8 Line Buffering & 10MB Ceiling:** Implement line-delimited JSON-RPC 2.0 loop over `sys.stdin`/`sys.stdout` with application logging redirected strictly to `sys.stderr`. Accumulate raw bytes to newline boundaries before decoding to avoid UTF-8 multibyte boundary splitting (`UnicodeDecodeError`), enforce 10MB ceiling on raw bytes (rejecting oversized frames with JSON-RPC error code `-32600`), and gracefully handle `BrokenPipeError` and `EOFError` without noisy stack traces.
-- [ ] **5.2 Authenticated Server-Sent Events (SSE) Transport, Async Offloading, Streaming 10MB Guard, API Versioning & Graceful Drainage:** Implement FastAPI + Starlette SSE transport exposing `/health`, `/sse`, and `/messages` with `/v1/` versioned routes (`/v1/sse`, `/v1/messages`, `/v1/health`) alongside legacy root backward-compatibility aliases. Enforce dual-layer 10MB body size limit middleware (fast-path `Content-Length` check + streaming chunk byte counter for `Transfer-Encoding: chunked` returning HTTP 413 on breach). Offload all synchronous filelock acquisitions and SQLite writes to worker threads via `asyncio.to_thread()` to keep the Uvicorn event loop non-blocking. Enforce asynchronous `SIGTERM`/`SIGINT` graceful shutdown handlers that drain active `/sse` connection streams cleanly and execute `PRAGMA wal_checkpoint(TRUNCATE);` before container process termination. Enforce authentication across `Authorization: Bearer <key>`, `X-API-Key: <key>`, and query parameter `?apiKey=<key>`.
-- [ ] **5.3 Constant-Time Timing-Safe Authentication:** Enforce `hmac.compare_digest()` for all API key validation. Enforce fail-closed behavior (HTTP 401 Unauthorized) in production mode (`ENVIRONMENT=production` or `REQUIRE_AUTH=true`) when `MCP_API_KEY` is unset.
-- [ ] **5.4 Query Parameter API Key Redaction:** Attach `SensitiveQueryParamFilter` to `uvicorn.access` logger to redact `apiKey=[^&\s"]+` to `apiKey=***`, preventing secrets from leaking into server access logs.
-- [ ] **5.5 Core MCP Tools Catalog & Protocol Version Negotiation:** Register core tools under JSON-RPC and implement protocol version negotiation during initialization (`protocolVersion: "2024-11-05"` in `initialize` response):
+- [x] **5.1 Standard I/O Transport with UTF-8 Line Buffering & 10MB Ceiling:** Implement line-delimited JSON-RPC 2.0 loop over `sys.stdin`/`sys.stdout` with application logging redirected strictly to `sys.stderr`. Accumulate raw bytes to newline boundaries before decoding to avoid UTF-8 multibyte boundary splitting (`UnicodeDecodeError`), enforce 10MB ceiling on raw bytes (rejecting oversized frames with JSON-RPC error code `-32600`), and gracefully handle `BrokenPipeError` and `EOFError` without noisy stack traces.
+- [x] **5.2 Authenticated Server-Sent Events (SSE) Transport, Async Offloading, Streaming 10MB Guard, API Versioning & Graceful Drainage:** Implement FastAPI + Starlette SSE transport exposing `/health`, `/sse`, and `/messages` with `/v1/` versioned routes (`/v1/sse`, `/v1/messages`, `/v1/health`) alongside legacy root backward-compatibility aliases. Enforce dual-layer 10MB body size limit middleware (fast-path `Content-Length` check + streaming chunk byte counter for `Transfer-Encoding: chunked` returning HTTP 413 on breach). Offload all synchronous filelock acquisitions and SQLite writes to worker threads via `asyncio.to_thread()` to keep the Uvicorn event loop non-blocking. Enforce asynchronous `SIGTERM`/`SIGINT` graceful shutdown handlers that drain active `/sse` connection streams cleanly and execute `PRAGMA wal_checkpoint(TRUNCATE);` before container process termination. Enforce authentication across `Authorization: Bearer <key>`, `X-API-Key: <key>`, and query parameter `?apiKey=<key>`.
+- [x] **5.3 Constant-Time Timing-Safe Authentication:** Enforce `hmac.compare_digest()` for all API key validation. Enforce fail-closed behavior (HTTP 401 Unauthorized) in production mode (`ENVIRONMENT=production` or `REQUIRE_AUTH=true`) when `MCP_API_KEY` is unset.
+- [x] **5.4 Query Parameter API Key Redaction:** Attach `SensitiveQueryParamFilter` to `uvicorn.access` logger to redact `apiKey=[^&\s"]+` to `apiKey=***`, preventing secrets from leaking into server access logs.
+- [x] **5.5 Core MCP Tools Catalog & Protocol Version Negotiation:** Register core tools under JSON-RPC and implement protocol version negotiation during initialization (`protocolVersion: "2024-11-05"` in `initialize` response):
   - `ingest_deal_packet`: Ingests Seller Disclosures, Home Inspections, HOA Bylaws, and Property Comps into the Hybrid RAG store.
   - `audit_property_deal`: Runs hybrid RAG + cross-document contradiction + FEMA flood check + deterministic underwriting math.
   - `generate_deal_brief`: Produces HMAC-signed deal briefs with deterministic execution payloads.
   - `get_deal_audit_summary`: Returns cumulative ledger metrics.
-- [ ] **5.6 MCP Prompts Support:** Register `prompts/list` and `prompts/get` exposing standard operational prompts:
+- [x] **5.6 MCP Prompts Support:** Register `prompts/list` and `prompts/get` exposing standard operational prompts:
   - `deal_audit_runbook`: Step-by-step property deal audit runbook for agents.
   - `broker_escalation_procedure`: High-risk deal quarantine and broker escalation prompt.
-- [ ] **5.7 MCP Resources Support:** Register `resources/list` and `resources/read` exposing live read-only URIs:
+- [x] **5.7 MCP Resources Support:** Register `resources/list` and `resources/read` exposing live read-only URIs:
   - `dealdesk://audit/ledger`: Real-time cumulative audit metrics in JSON format.
   - `dealdesk://policies/risk-matrix`: Safety scoring rules and mandatory mitigation criteria.
   - `dealdesk://config/underwriting-thresholds`: Active underwriting thresholds and compliance catalog.
   - `dealdesk://runbooks/deal-audit`: Markdown-formatted operational runbook.
-- [ ] **5.8 Transport Unit Verification:** Add comprehensive transport tests in `tests/test_mcp.py` verifying `stdio` and `SSE` transports, 10MB payload size limits, and authentication.
+- [x] **5.8 Transport Unit Verification:** Add comprehensive transport tests in `tests/test_mcp.py` verifying `stdio` and `SSE` transports, 10MB payload size limits, and authentication.
 
 ---
 

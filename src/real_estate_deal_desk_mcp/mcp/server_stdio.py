@@ -6,95 +6,49 @@ import json
 import sys
 from typing import Any, BinaryIO
 
+from real_estate_deal_desk_mcp.mcp.protocol import (
+    MCP_PROTOCOL_VERSION,
+    MCPProtocolHandler,
+    jsonrpc_error,
+)
 from real_estate_deal_desk_mcp.observability import configure_logging
 
-MCP_PROTOCOL_VERSION = "2024-11-05"
 MAX_STDIO_FRAME_BYTES = 10_485_760  # 10MB
 
 
-def _jsonrpc_error(request_id: Any, code: int, message: str) -> dict[str, Any]:
-    return {
-        "jsonrpc": "2.0",
-        "id": request_id,
-        "error": {"code": code, "message": message},
-    }
-
-
-def handle_jsonrpc_request(payload: dict[str, Any]) -> dict[str, Any]:
+def handle_jsonrpc_request(
+    payload: dict[str, Any],
+    handler: MCPProtocolHandler | None = None,
+) -> dict[str, Any] | None:
     """Dispatch a parsed JSON-RPC 2.0 request."""
-    request_id = payload.get("id")
-    method = payload.get("method")
+    active_handler = handler or MCPProtocolHandler()
+    return active_handler.handle_request(payload)
 
-    if method == "initialize":
-        return {
-            "jsonrpc": "2.0",
-            "id": request_id,
-            "result": {
-                "protocolVersion": MCP_PROTOCOL_VERSION,
-                "serverInfo": {
-                    "name": "real-estate-deal-desk-mcp",
-                    "version": "0.1.0",
-                },
-                "capabilities": {
-                    "tools": {},
-                    "prompts": {},
-                    "resources": {},
-                },
-            },
-        }
 
-    if method == "tools/list":
-        return {
-            "jsonrpc": "2.0",
-            "id": request_id,
-            "result": {
-                "tools": [
-                    {"name": "ingest_deal_packet", "description": "Ingest deal into Hybrid RAG."},
-                    {"name": "audit_property_deal", "description": "Audit property deal."},
-                    {"name": "generate_deal_brief", "description": "Generate signed deal brief."},
-                    {"name": "get_deal_audit_summary", "description": "Get audit ledger summary."},
-                ]
-            },
-        }
-
-    if method == "prompts/list":
-        return {
-            "jsonrpc": "2.0",
-            "id": request_id,
-            "result": {
-                "prompts": [
-                    {"name": "deal_audit_runbook"},
-                    {"name": "broker_escalation_procedure"},
-                ]
-            },
-        }
-
-    if method == "resources/list":
-        return {
-            "jsonrpc": "2.0",
-            "id": request_id,
-            "result": {
-                "resources": [
-                    {"uri": "dealdesk://audit/ledger"},
-                    {"uri": "dealdesk://policies/risk-matrix"},
-                    {"uri": "dealdesk://config/underwriting-thresholds"},
-                    {"uri": "dealdesk://runbooks/deal-audit"},
-                ]
-            },
-        }
-
-    return _jsonrpc_error(request_id, -32601, f"Method not found: {method}")
+def _drain_oversized_line(in_buf: BinaryIO, initial_chunk: bytes) -> None:
+    """Consume remaining bytes of an oversized frame until newline or EOF."""
+    if initial_chunk.endswith(b"\n"):
+        return
+    while True:
+        try:
+            tail = in_buf.readline(65_536)
+        except (EOFError, BrokenPipeError):
+            return
+        if not tail or tail.endswith(b"\n"):
+            return
 
 
 def run_stdio_loop(
     stdin_stream: BinaryIO | None = None,
     stdout_stream: BinaryIO | None = None,
     max_frame_bytes: int = MAX_STDIO_FRAME_BYTES,
+    handler: MCPProtocolHandler | None = None,
 ) -> None:
     """Run line-delimited JSON-RPC 2.0 over raw byte streams with UTF-8 decoding."""
     configure_logging(sys.stderr)
     in_buf = stdin_stream or sys.stdin.buffer
     out_buf = stdout_stream or sys.stdout.buffer
+    active_handler = handler or MCPProtocolHandler()
 
     while True:
         try:
@@ -106,8 +60,10 @@ def run_stdio_loop(
             break
 
         if len(raw_line) > max_frame_bytes:
-            err_resp = _jsonrpc_error(None, -32600, "Payload exceeds 10MB limit.")
-            _write_frame(out_buf, err_resp)
+            _drain_oversized_line(in_buf, raw_line)
+            err_resp = jsonrpc_error(None, -32600, "Payload exceeds 10MB limit.")
+            if not _write_frame(out_buf, err_resp):
+                break
             continue
 
         stripped = raw_line.strip()
@@ -118,13 +74,15 @@ def run_stdio_loop(
             decoded = stripped.decode("utf-8")
             payload = json.loads(decoded)
             if not isinstance(payload, dict):
-                response = _jsonrpc_error(None, -32600, "Invalid JSON-RPC request object.")
+                response: dict[str, Any] | None = jsonrpc_error(
+                    None, -32600, "Invalid JSON-RPC request object."
+                )
             else:
-                response = handle_jsonrpc_request(payload)
+                response = active_handler.handle_request(payload)
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            response = _jsonrpc_error(None, -32700, f"Parse error: {exc}")
+            response = jsonrpc_error(None, -32700, f"Parse error: {exc}")
 
-        if not _write_frame(out_buf, response):
+        if response is not None and not _write_frame(out_buf, response):
             break
 
 
@@ -136,3 +94,11 @@ def _write_frame(out_buf: BinaryIO, payload: dict[str, Any]) -> bool:
         return True
     except BrokenPipeError:
         return False
+
+
+__all__ = [
+    "MAX_STDIO_FRAME_BYTES",
+    "MCP_PROTOCOL_VERSION",
+    "handle_jsonrpc_request",
+    "run_stdio_loop",
+]

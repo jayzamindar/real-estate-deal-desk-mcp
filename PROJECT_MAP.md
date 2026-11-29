@@ -25,7 +25,7 @@
 - `guardrails/` - `GuardrailEngine`, `score_action_risk`, quarantine, PII masking, HMAC.
 - `reasoner/` - `GeminiReasonerClient`, `OpenRouterFallbackClient`, `clean_gemini_schema`.
 - `ledger/` - `AuditLedgerStore` (SQLite WAL write-only `FileLock` + MVCC read-bypass).
-- `mcp/` - `run_stdio_loop` (JSON-RPC 2.0) & `create_app` (FastAPI `/v1/sse` + 10MB guard).
+- `mcp/` - `MCPProtocolHandler`, `run_stdio_loop` (JSON-RPC 2.0), & `create_app` (FastAPI `/v1/sse` + 10MB guard).
 - `observability.py` - `TelemetryManager`, `SensitiveQueryParamFilter`, stderr logging.
 - `cli.py` - Click CLI (`audit`, `serve-stdio`, `serve-sse`).
 
