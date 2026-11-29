@@ -12,6 +12,9 @@ from real_estate_deal_desk_mcp.models.enums import (
 )
 
 _SSN_PATTERN = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
+_SSN_SPACED_OR_LABELED_PATTERN = re.compile(
+    r"(?i)(?:\bssn[\s#:=-]*\d{9}\b|\b\d{3}\s\d{2}\s\d{4}\b)"
+)
 _EMAIL_PATTERN = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _PHONE_PATTERN = re.compile(r"\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b")
 _LABELED_BANK_ACCOUNT_PATTERN = re.compile(
@@ -31,6 +34,7 @@ _CRM_STAGE_MAP: dict[ActionType, str] = {
 def mask_pii(text: str) -> str:
     """Redact SSNs, bank/routing accounts, emails, and phone numbers from outbound notices."""
     masked = _SSN_PATTERN.sub("***-**-****", text)
+    masked = _SSN_SPACED_OR_LABELED_PATTERN.sub("***-**-****", masked)
     masked = _EMAIL_PATTERN.sub("[REDACTED_EMAIL]", masked)
     masked = _PHONE_PATTERN.sub("[REDACTED_PHONE]", masked)
     masked = _LABELED_BANK_ACCOUNT_PATTERN.sub("[REDACTED_ACCOUNT]", masked)

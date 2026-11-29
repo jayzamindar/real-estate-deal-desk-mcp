@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import re
 from pathlib import Path
 from typing import Any
 
@@ -11,11 +12,12 @@ from pydantic import BaseModel
 ALLOWED_GEMINI_FIELDS: frozenset[str] = frozenset(
     {"type", "description", "nullable", "enum", "properties", "items", "required", "title"}
 )
+_CLOSING_UNTRUSTED_TAG_RE = re.compile(r"</\s*untrusted_telemetry_data\s*>", re.IGNORECASE)
 
 
 def wrap_untrusted_data(raw_text: str) -> str:
     """Wrap untrusted telemetry/deal text in XML delimiters and neutralize tag escapes."""
-    sanitized = raw_text.replace("</untrusted_telemetry_data>", "&lt;/untrusted_telemetry_data&gt;")
+    sanitized = _CLOSING_UNTRUSTED_TAG_RE.sub("&lt;/untrusted_telemetry_data&gt;", raw_text)
     return f"<untrusted_telemetry_data>\n{sanitized}\n</untrusted_telemetry_data>"
 
 

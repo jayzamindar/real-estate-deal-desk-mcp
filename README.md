@@ -60,3 +60,19 @@ py -3.13 -m venv .venv; .\.venv\Scripts\Activate.ps1
 Copy-Item .env.example .env
 pip install -e ".[dev]"
 ```
+
+### Quickstart CLI Verification (`samples/`)
+
+Run deterministic deal audits and MCP transports directly against the bundled sample packets:
+
+```bash
+# Clean deal packet -> APPROVE_DEAL_BRIEF (Risk Score 1)
+real-estate-deal-desk-mcp audit samples/deal_packet_clean.json --dry-run
+
+# Contradiction + FEMA Zone AE deal packet -> Risk Score 4 escalation
+real-estate-deal-desk-mcp audit samples/deal_packet_contradiction_flood.json --dry-run
+
+# Launch MCP stdio or authenticated SSE transport
+real-estate-deal-desk-mcp serve-stdio
+real-estate-deal-desk-mcp serve-sse --host 127.0.0.1 --port 8080
+```

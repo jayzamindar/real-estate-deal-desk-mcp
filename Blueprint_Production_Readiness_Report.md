@@ -41,9 +41,9 @@
 - **Memory & Disk Ceilings:** Runtime memory is capped at `2048MB` (`ram_watchdog_mb=1750`), SQLite WAL checkpointing triggers at `wal_checkpoint_threshold_mb=50`, and JSONL logs rotate at `50MB` with `30`-day / `500MB` retention pruning.
 
 ### 3. Automated Quality & Test Suite Integrity
-- **Static Analysis:** `ruff check src/ tests/`, `ruff format --check src/ tests/` (`42 files already formatted`), and `mypy src/` (`32 source files`) pass with `0` errors.
-- **Test & Coverage Gate:** `pytest` executes the full unit, integration, deployment, and Phase 9 security regression suite in `3.24s` (`72 passed in 3.24s`, `timeout = 15`) with `93.59%` line coverage (`>= 90%` gate).
-- **Deployment & Documentation Links:** `docker-compose.prod.yml` and all `deploy/*` manifests pass schema/dry-run validation, and all 10 Markdown files resolve cleanly with zero dead links or `"TBD"`/`"Planned"` placeholders.
+- **Static Analysis:** `ruff check src/ tests/`, `ruff format --check src/ tests/` (`43 files already formatted`), and `mypy src/` (`32 source files`) pass with `0` errors.
+- **Test & Coverage Gate:** `pytest` executes the full unit, integration, deployment, Phase 9 security, and Phase 12 adversarial regression suites in `3.61s` (`80 passed in 3.61s`, `timeout = 15`) with `93.60%` line coverage (`>= 90%` gate).
+- **Deployment & Documentation Links:** `docker-compose.prod.yml` and all `deploy/*` manifests pass schema/dry-run validation, and all 14 Markdown files resolve cleanly with zero dead links or `"TBD"`/`"Planned"` placeholders.
 
 ---
 

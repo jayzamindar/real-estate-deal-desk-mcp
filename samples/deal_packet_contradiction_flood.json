@@ -1,0 +1,45 @@
+{
+  "deal_id": "deal-sample-risk-002",
+  "property_address": "1880 Bayou Bend Dr, Houston, TX 77019",
+  "purchase_price": 450000.0,
+  "noi": 29250.0,
+  "annual_pre_tax_cash_flow": 10800.0,
+  "total_cash_invested": 120000.0,
+  "monthly_piti": 2050.0,
+  "monthly_hoa": 185.0,
+  "fema_flood_zone": "AE",
+  "deal_type": "investment",
+  "seller_id": "seller-risk-303",
+  "buyer_id": "buyer-risk-404",
+  "seller_disclosure": {
+    "water_intrusion_reported": false,
+    "foundation_defects_reported": false,
+    "roof_age_years": 4.0,
+    "unpermitted_work_reported": false,
+    "notes": "Seller reports no leaks. Contact seller@example.com or 123-45-6789 acct 9988776655."
+  },
+  "home_inspection": {
+    "water_intrusion_found": true,
+    "foundation_defects_found": false,
+    "estimated_roof_age_years": 12.0,
+    "unpermitted_work_found": false,
+    "notes": "Active moisture intrusion in crawlspace; roof shingles ~12 years old."
+  },
+  "hoa_bylaws": {
+    "rental_ban": false,
+    "short_term_rental_ban": false,
+    "special_assessment_pending": false,
+    "notes": "Flood insurance rider required by HOA."
+  },
+  "rent_roll": {
+    "main_unit": 3650.0
+  },
+  "property_comps": [
+    {
+      "comp_address": "1884 Bayou Bend Dr, Houston, TX 77019",
+      "sale_price": 445000.0,
+      "cap_rate": 0.064,
+      "distance_miles": 0.1
+    }
+  ]
+}

@@ -22,6 +22,7 @@
 - `.github/workflows/ci.yml` / `Dockerfile` / `.dockerignore` / `docker-compose.yml` / `docker-compose.prod.yml` - CI gates & non-root container stack.
 - `deploy/` - Multi-cloud manifests (`aws-ecs-task-def.json`, `azure-container-app.yaml`, `gcp-cloud-run.yaml`) & `real-estate-deal-desk-mcp-deploy.sh`.
 - `modular_prompt.md` & `prompts/modules/` - Hierarchical PromptOps registry and domain prompt modules.
+- `samples/` - Bundled sample packets (`deal_packet_clean.json`, `deal_packet_contradiction_flood.json`).
 
 ## Core Package Layout (`src/real_estate_deal_desk_mcp/`)
 - `config.py` - `Settings`, `get_settings()`, `CatalogNotFoundError`, fail-closed checks.
@@ -45,3 +46,4 @@
 - `test_cli.py` - Click CLI (`--version`, `audit --dry-run`, `serve-stdio`, `serve-sse`).
 - `test_deployment.py` - Production compose, AWS/Azure/GCP manifests, deploy script, `/ready` probe.
 - `test_phase9_hardening.py` - Phase 9 security regression suite (SSE auth, 10MB guard, HMAC/TTL/NFKC, heuristics, quarantine/PII, Gemini schema, OpenRouter).
+- `test_adversarial_audit.py` - Phase 12 adversarial red-team regression suite & sample packet verification.

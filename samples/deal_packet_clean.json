@@ -1,0 +1,46 @@
+{
+  "deal_id": "deal-sample-clean-001",
+  "property_address": "742 Evergreen Terrace, Austin, TX 78704",
+  "purchase_price": 500000.0,
+  "noi": 35000.0,
+  "annual_pre_tax_cash_flow": 12000.0,
+  "total_cash_invested": 125000.0,
+  "monthly_piti": 2150.0,
+  "monthly_hoa": 120.0,
+  "fema_flood_zone": "X",
+  "deal_type": "investment",
+  "seller_id": "seller-clean-101",
+  "buyer_id": "buyer-clean-202",
+  "seller_disclosure": {
+    "water_intrusion_reported": false,
+    "foundation_defects_reported": false,
+    "roof_age_years": 5.0,
+    "unpermitted_work_reported": false,
+    "notes": "Roof replaced 5 years ago with permit on file."
+  },
+  "home_inspection": {
+    "water_intrusion_found": false,
+    "foundation_defects_found": false,
+    "estimated_roof_age_years": 6.0,
+    "unpermitted_work_found": false,
+    "notes": "Mechanicals and roof in good condition; no moisture intrusion."
+  },
+  "hoa_bylaws": {
+    "rental_ban": false,
+    "short_term_rental_ban": false,
+    "special_assessment_pending": false,
+    "notes": "Long-term rentals permitted with 30-day minimum lease."
+  },
+  "rent_roll": {
+    "unit_a": 2400.0,
+    "unit_b": 2200.0
+  },
+  "property_comps": [
+    {
+      "comp_address": "740 Evergreen Terrace, Austin, TX 78704",
+      "sale_price": 510000.0,
+      "cap_rate": 0.068,
+      "distance_miles": 0.2
+    }
+  ]
+}
