@@ -72,18 +72,18 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
 ### Phase 2: [DOMAIN REFERENCE: REAL ESTATE DEAL DESK] Modular Core Architecture & Contract Isolation
 *Goal: Structure the core package into clean, single-responsibility modules under `src/real_estate_deal_desk_mcp/` supporting Hybrid RAG, MCP servers, deterministic underwriting, and direct typed SDKs.*
 
-- [ ] **2.1 Package Decomposition:** Author `src/real_estate_deal_desk_mcp/` with submodules:
-  - [ ] `config.py`: Centralized `pydantic-settings` configuration loading `GEMINI_MODEL_NAME` (default: `gemini-3.8-flash-high`), `MAX_OUTPUT_TOKENS=8192`, `MAX_PAYLOAD_SIZE_BYTES=10485760` (10MB), `DATABASE_URL` (PostgreSQL 16 + `pgvector`), and `FILELOCK_TIMEOUT_SEC=10.0` dynamically with fail-closed production checks.
-  - [ ] `models/`: Strictly typed Pydantic v2 schemas: `ActionType` Enum mapping, `deal_packet.py` (Seller Disclosures, Home Inspections, HOA Bylaws, Property Comps, FEMA Flood Zone metadata), `remediation.py` (deal briefs, actions, execution payloads with mandatory ISO-8601 UTC `issued_at`, `expires_at` [TTL $\le 300\text{s}$], and unique `plan_id` nonce for replay defense), `audit.py` (ledger events).
-  - [ ] `guardrails/`: `risk_scorer.py` (1–5 safety scoring), `quarantine.py` (mitigation verification and Enum validation fail-closed sequence), `crm_payload.py` (deterministic CRM sync & broker escalation notice generator with PII masking), and `rollback.py` (deterministic rollback synthesis).
-  - [ ] `heuristics/`: Deterministic rule engines: `underwriting.py` (Cap Rate, Cash-on-Cash Return, Monthly PITI + HOA), `contradiction_rules.py` (Seller Disclosure vs. Inspection/HOA Bylaw mismatch rules), `geo_compliance.py` (FEMA Flood Zone compliance), and `engine.py`.
-  - [ ] `rag/`: PostgreSQL 16 + `pgvector` hybrid semantic + SQL search engine over Seller Disclosures, Home Inspections, HOA Bylaws, and Property Comps.
-  - [ ] `reasoner/`: `client.py` (Gemini 3.8 Flash High client with 8192 output token ceiling), `openrouter.py` (secondary fallback client), and `prompt_compiler.py` (anti-injection sanitization).
-  - [ ] `ledger/`: `store.py` thread-safe audit ledger with SQLite WAL persistence (`data/real_ledger.db`) and write-only file locking preserving MVCC for reads.
-  - [ ] `mcp/`: Protocol servers: `server_stdio.py` (standard I/O JSON-RPC 2.0 with 10MB ceiling) and `server_sse.py` (FastAPI + Starlette SSE with 10MB body middleware).
-  - [ ] `cli.py`: Click CLI runner with audit, dry-run, and server execution subcommands.
-- [ ] **2.2 Backward Compatibility Shims:** Maintain necessary compatibility aliases to guarantee zero breaking changes across existing callers.
-- [ ] **2.3 Baseline Test Suite Validation:** Verify that all initial module imports and basic contract unit tests pass cleanly.
+- [x] **2.1 Package Decomposition:** Author `src/real_estate_deal_desk_mcp/` with submodules:
+  - [x] `config.py`: Centralized `pydantic-settings` configuration loading `GEMINI_MODEL_NAME` (default: `gemini-3.8-flash-high`), `MAX_OUTPUT_TOKENS=8192`, `MAX_PAYLOAD_SIZE_BYTES=10485760` (10MB), `DATABASE_URL` (PostgreSQL 16 + `pgvector`), and `FILELOCK_TIMEOUT_SEC=10.0` dynamically with fail-closed production checks.
+  - [x] `models/`: Strictly typed Pydantic v2 schemas: `ActionType` Enum mapping, `deal_packet.py` (Seller Disclosures, Home Inspections, HOA Bylaws, Property Comps, FEMA Flood Zone metadata), `remediation.py` (deal briefs, actions, execution payloads with mandatory ISO-8601 UTC `issued_at`, `expires_at` [TTL $\le 300\text{s}$], and unique `plan_id` nonce for replay defense), `audit.py` (ledger events).
+  - [x] `guardrails/`: `risk_scorer.py` (1–5 safety scoring), `quarantine.py` (mitigation verification and Enum validation fail-closed sequence), `crm_payload.py` (deterministic CRM sync & broker escalation notice generator with PII masking), and `rollback.py` (deterministic rollback synthesis).
+  - [x] `heuristics/`: Deterministic rule engines: `underwriting.py` (Cap Rate, Cash-on-Cash Return, Monthly PITI + HOA), `contradiction_rules.py` (Seller Disclosure vs. Inspection/HOA Bylaw mismatch rules), `geo_compliance.py` (FEMA Flood Zone compliance), and `engine.py`.
+  - [x] `rag/`: PostgreSQL 16 + `pgvector` hybrid semantic + SQL search engine over Seller Disclosures, Home Inspections, HOA Bylaws, and Property Comps.
+  - [x] `reasoner/`: `client.py` (Gemini 3.8 Flash High client with 8192 output token ceiling), `openrouter.py` (secondary fallback client), and `prompt_compiler.py` (anti-injection sanitization).
+  - [x] `ledger/`: `store.py` thread-safe audit ledger with SQLite WAL persistence (`data/real_ledger.db`) and write-only file locking preserving MVCC for reads.
+  - [x] `mcp/`: Protocol servers: `server_stdio.py` (standard I/O JSON-RPC 2.0 with 10MB ceiling) and `server_sse.py` (FastAPI + Starlette SSE with 10MB body middleware).
+  - [x] `cli.py`: Click CLI runner with audit, dry-run, and server execution subcommands.
+- [x] **2.2 Backward Compatibility Shims:** Maintain necessary compatibility aliases to guarantee zero breaking changes across existing callers.
+- [x] **2.3 Baseline Test Suite Validation:** Verify that all initial module imports and basic contract unit tests pass cleanly.
 
 ---
 

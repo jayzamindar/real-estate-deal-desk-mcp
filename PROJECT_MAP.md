@@ -17,16 +17,16 @@
 - `pyproject.toml` / `requirements.lock` / `.env.example` - PEP 517/621 packaging, pinned deps, env template.
 
 ## Core Package Layout (`src/real_estate_deal_desk_mcp/`)
-- `config.py` - `pydantic-settings` config, secrets, RAM/token/payload ceilings.
-- `models/` - Pydantic v2 contracts (`ActionType`, `DealPacket`, `DealBriefPlan`).
-- `rag/` - PostgreSQL 16 + `pgvector` hybrid cosine + `tsvector` RRF search.
-- `heuristics/` - Deterministic underwriting, disclosure contradictions, FEMA compliance.
-- `guardrails/` - Risk scoring (1-5), quarantine, PII masking, HMAC-SHA256 signing.
-- `reasoner/` - Gemini 3.8 Flash (`responseSchema`), OpenRouter fallback, prompts.
-- `ledger/` - SQLite WAL (`real_ledger.db`) write-only FileLock + MVCC read-bypass.
-- `mcp/` - Dual-transport MCP server (`stdio` JSON-RPC 2.0 & FastAPI `/v1/sse`).
-- `observability.py` - OpenTelemetry spans, metrics, redacted access logging.
-- `cli.py` - Click CLI entrypoint (`real-estate-deal-desk-mcp`).
+- `config.py` - `Settings`, `get_settings()`, `CatalogNotFoundError`, fail-closed checks.
+- `models/` - `ActionType`, `DealPacket`, `DealAction`, `DealBriefPlan`, `AuditLedgerEntry`.
+- `rag/` - `HybridRAGStore`, `RAGChunk`, `build_chunks_from_packet` (`pgvector` + RRF).
+- `heuristics/` - `DeterministicHeuristicsEngine`, underwriting, contradictions, FEMA.
+- `guardrails/` - `GuardrailEngine`, `score_action_risk`, quarantine, PII masking, HMAC.
+- `reasoner/` - `GeminiReasonerClient`, `OpenRouterFallbackClient`, `clean_gemini_schema`.
+- `ledger/` - `AuditLedgerStore` (SQLite WAL write-only `FileLock` + MVCC read-bypass).
+- `mcp/` - `run_stdio_loop` (JSON-RPC 2.0) & `create_app` (FastAPI `/v1/sse` + 10MB guard).
+- `observability.py` - `TelemetryManager`, `SensitiveQueryParamFilter`, stderr logging.
+- `cli.py` - Click CLI (`audit`, `serve-stdio`, `serve-sse`).
 
 ## Test Suite Layout (`tests/`)
 - `test_schemas.py` - Pydantic v2 contracts and `ActionType` Enum allowlist.
