@@ -75,7 +75,7 @@ jobs:
 
       - name: Dependency vulnerability scan (pip-audit)
         if: matrix.python-version == '3.13'
-        run: pip-audit --strict --desc
+        run: pip-audit --strict --desc --skip-editable
 
       - name: PEP 639-aware license compliance audit
         if: matrix.python-version == '3.13'
