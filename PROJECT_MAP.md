@@ -7,6 +7,7 @@
 - `GEMINI.md` - Master constitution, security invariants, and domain rules.
 - `Enterprise_Blueprint.md` - 12-phase engineering roadmap, DoD, and active checklist.
 - `Blueprint_Repo_Baseline_AuditReport.md` - 10-dimension baseline forensic audit.
+- `Blueprint_Production_Readiness_Report.md` - 8-pillar SRE production readiness report (100/100 PASS).
 - `Blueprint_Debug_Log.md` - Incident ledger and forensic loophole registry.
 - `AUDIT_REMEDIATION_LOG.md` - Chronological feature and remediation ledger.
 - `README.md` - Root navigation hub, architecture overview, and multi-cloud setup.
@@ -14,6 +15,8 @@
 - `docs/PRD.md` - Functional specs (FS-1..FS-8), underwriting/FEMA rules, KPIs.
 - `docs/TRD.md` - `pgvector` + SQLite WAL trade-offs, Pydantic/MCP contracts, NFRs.
 - `docs/ARCHITECTURE.md` - C4 container & sequence diagrams, subsystem boundaries.
+- `docs/Cloud_Deployment_Guide.md` - AWS/Azure/GCP deployment, IAM, OIDC CI/CD, and rollback runbooks.
+- `docs/MONITORING_AND_OBSERVABILITY.md` - Golden Signals, OTel metrics, thresholds, and alert routing.
 - `docs/EPHEMERAL_LEDGER_AND_PGVECTOR_GUIDE.md` - Multi-cloud persistent volume & managed `pgvector` guide.
 - `pyproject.toml` / `requirements.lock` / `.env.example` / `config/underwriting_thresholds.json` - Packaging, deps, env, thresholds catalog.
 - `.github/workflows/ci.yml` / `Dockerfile` / `.dockerignore` / `docker-compose.yml` / `docker-compose.prod.yml` - CI gates & non-root container stack.

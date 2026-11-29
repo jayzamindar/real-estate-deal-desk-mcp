@@ -14,10 +14,14 @@
 - [**Product Requirements Document (`docs/PRD.md`)**](docs/PRD.md) — Functional capabilities (`FS-1`–`FS-8`), underwriting walk-away rules (`Cap Rate < 5.5%`, `Cash-on-Cash < 7.0%`), Risk Score 4 triggers, PII redaction, and KPIs.
 - [**Technical Requirements Document (`docs/TRD.md`)**](docs/TRD.md) — `pgvector` + SQLite WAL trade-offs, Pydantic v2 contracts, `ActionType` Enum, Gemini `responseSchema` OpenAPI 3.0 sanitization, 10MB streaming defense, HMAC-SHA256 signing, and JSON-RPC 2.0 MCP contracts.
 - [**System Architecture (`docs/ARCHITECTURE.md`)**](docs/ARCHITECTURE.md) — Mermaid C4 container and sequence diagrams, SQLite MVCC read-bypass isolation, and multi-cloud deployment boundaries.
+- [**Multi-Cloud Deployment Guide (`docs/Cloud_Deployment_Guide.md`)**](docs/Cloud_Deployment_Guide.md) — End-to-end AWS ECS/Fargate, Azure Container Apps/AKS, and Google Cloud Run deployment, IAM, OIDC CI/CD, and rollback runbooks.
+- [**Monitoring & Observability (`docs/MONITORING_AND_OBSERVABILITY.md`)**](docs/MONITORING_AND_OBSERVABILITY.md) — Four Golden Signals, OpenTelemetry counters/histograms, container/WAL/JSONL thresholds, AI governance, and security alert routing.
+- [**Ephemeral Ledger & pgvector Guide (`docs/EPHEMERAL_LEDGER_AND_PGVECTOR_GUIDE.md`)**](docs/EPHEMERAL_LEDGER_AND_PGVECTOR_GUIDE.md) — Multi-cloud persistent volume sizing, managed PostgreSQL 16 `pgvector` setup, and SecOps logging advisories.
 
 ### Governance & Audit Logs
 - [**Master Engineering Handbook (`GEMINI.md`)**](GEMINI.md) — Non-negotiable `[UNIVERSAL CORE]` security invariants and `[DOMAIN REFERENCE: REAL ESTATE DEAL DESK]` rules.
 - [**Master Production Blueprint (`Enterprise_Blueprint.md`)**](Enterprise_Blueprint.md) — 12-phase engineering roadmap, Definition of Done, and active task checklist.
+- [**Production Readiness Report (`Blueprint_Production_Readiness_Report.md`)**](Blueprint_Production_Readiness_Report.md) — 8-pillar SRE production readiness review (100/100 PASS).
 - [**Baseline Forensic Audit (`Blueprint_Repo_Baseline_AuditReport.md`)**](Blueprint_Repo_Baseline_AuditReport.md) — 10-dimension repository baseline evaluation and technical debt backlog.
 - [**Incident & Loophole Registry (`Blueprint_Debug_Log.md`)**](Blueprint_Debug_Log.md) — Active debugging ledger and forensic loophole defenses.
 - [**Audit & Remediation Ledger (`AUDIT_REMEDIATION_LOG.md`)**](AUDIT_REMEDIATION_LOG.md) — Chronological record of completed milestones and security remediations.
