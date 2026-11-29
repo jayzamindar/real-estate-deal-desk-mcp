@@ -1,0 +1,68 @@
+services:
+  pgvector:
+    image: pgvector/pgvector:pg16
+    container_name: deal-desk-pgvector-prod
+    restart: unless-stopped
+    mem_limit: 1024m
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-real_estate_deal_desk}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+    volumes:
+      - pgvector_prod_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-real_estate_deal_desk}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  mcp-server:
+    image: real-estate-deal-desk-mcp:latest
+    container_name: real-estate-deal-desk-mcp-prod
+    user: "10001:10001"
+    restart: unless-stopped
+    mem_limit: 2048m
+    read_only: false
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      pgvector:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: production
+      REQUIRE_AUTH: "true"
+      PORT: ${PORT:-8080}
+      DB_PATH: /app/data/real_ledger.db
+      AUDIT_LOG_DIR: /app/audit_logs
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL_NAME: ${GEMINI_MODEL_NAME:-gemini-3.8-flash-high}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      MCP_API_KEY: ${MCP_API_KEY:?MCP_API_KEY must be set in production}
+      PLAN_SIGNING_SECRET: ${PLAN_SIGNING_SECRET:?PLAN_SIGNING_SECRET must be set in production}
+      REAL_ESTATE_DEAL_DESK_MCP_WEBHOOK_SECRET: ${REAL_ESTATE_DEAL_DESK_MCP_WEBHOOK_SECRET:?REAL_ESTATE_DEAL_DESK_MCP_WEBHOOK_SECRET must be set in production}
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/app/data
+      - ./audit_logs:/app/audit_logs
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3); urllib.request.urlopen('http://127.0.0.1:8080/ready', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  pgvector_prod_data:

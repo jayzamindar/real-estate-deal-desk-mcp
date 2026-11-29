@@ -14,8 +14,10 @@
 - `docs/PRD.md` - Functional specs (FS-1..FS-8), underwriting/FEMA rules, KPIs.
 - `docs/TRD.md` - `pgvector` + SQLite WAL trade-offs, Pydantic/MCP contracts, NFRs.
 - `docs/ARCHITECTURE.md` - C4 container & sequence diagrams, subsystem boundaries.
+- `docs/EPHEMERAL_LEDGER_AND_PGVECTOR_GUIDE.md` - Multi-cloud persistent volume & managed `pgvector` guide.
 - `pyproject.toml` / `requirements.lock` / `.env.example` / `config/underwriting_thresholds.json` - Packaging, deps, env, thresholds catalog.
-- `.github/workflows/ci.yml` / `Dockerfile` / `.dockerignore` / `docker-compose.yml` - CI gates & non-root container stack.
+- `.github/workflows/ci.yml` / `Dockerfile` / `.dockerignore` / `docker-compose.yml` / `docker-compose.prod.yml` - CI gates & non-root container stack.
+- `deploy/` - Multi-cloud manifests (`aws-ecs-task-def.json`, `azure-container-app.yaml`, `gcp-cloud-run.yaml`) & `real-estate-deal-desk-mcp-deploy.sh`.
 - `modular_prompt.md` & `prompts/modules/` - Hierarchical PromptOps registry and domain prompt modules.
 
 ## Core Package Layout (`src/real_estate_deal_desk_mcp/`)
@@ -38,4 +40,5 @@
 - `test_mcp.py` - `stdio` & `/v1/sse` transports, 10MB streaming limit, auth.
 - `test_ledger.py` - SQLite WAL MVCC read-bypass, migrations, JSONL rotation.
 - `test_cli.py` - Click CLI (`--version`, `audit --dry-run`, `serve-stdio`, `serve-sse`).
+- `test_deployment.py` - Production compose, AWS/Azure/GCP manifests, deploy script, `/ready` probe.
 - `test_phase9_hardening.py` - Canonical HMAC-SHA256, 300s TTL, NFKC normalization.

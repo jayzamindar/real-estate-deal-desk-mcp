@@ -1,0 +1,94 @@
+apiVersion: 2024-03-01
+location: ${AZURE_LOCATION}
+name: real-estate-deal-desk-mcp
+type: Microsoft.App/containerApps
+properties:
+  managedEnvironmentId: ${AZURE_CONTAINER_APP_ENV_ID}
+  configuration:
+    activeRevisionsMode: Single
+    ingress:
+      external: true
+      targetPort: 8080
+      transport: http
+    secrets:
+      - name: plan-signing-secret
+        keyVaultUrl: ${KV_URI_PLAN_SIGNING_SECRET}
+        identity: system
+      - name: mcp-api-key
+        keyVaultUrl: ${KV_URI_MCP_API_KEY}
+        identity: system
+      - name: webhook-secret
+        keyVaultUrl: ${KV_URI_WEBHOOK_SECRET}
+        identity: system
+      - name: gemini-api-key
+        keyVaultUrl: ${KV_URI_GEMINI_API_KEY}
+        identity: system
+      - name: database-url
+        keyVaultUrl: ${KV_URI_DATABASE_URL}
+        identity: system
+  template:
+    containers:
+      - name: real-estate-deal-desk-mcp
+        image: ${CONTAINER_IMAGE}
+        resources:
+          cpu: 1.0
+          memory: 2048Mi
+        securityContext:
+          runAsUser: 10001
+          runAsGroup: 10001
+          runAsNonRoot: true
+        env:
+          - name: ENVIRONMENT
+            value: production
+          - name: REQUIRE_AUTH
+            value: "true"
+          - name: PORT
+            value: "8080"
+          - name: DB_PATH
+            value: /app/data/real_ledger.db
+          - name: AUDIT_LOG_DIR
+            value: /app/audit_logs
+          - name: GEMINI_MODEL_NAME
+            value: gemini-3.8-flash-high
+          - name: PLAN_SIGNING_SECRET
+            secretRef: plan-signing-secret
+          - name: MCP_API_KEY
+            secretRef: mcp-api-key
+          - name: REAL_ESTATE_DEAL_DESK_MCP_WEBHOOK_SECRET
+            secretRef: webhook-secret
+          - name: GEMINI_API_KEY
+            secretRef: gemini-api-key
+          - name: DATABASE_URL
+            secretRef: database-url
+        probes:
+          - type: Liveness
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          - type: Readiness
+            httpGet:
+              path: /ready
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+        volumeMounts:
+          - volumeName: deal-desk-data
+            mountPath: /app/data
+          - volumeName: deal-desk-audit
+            mountPath: /app/audit_logs
+    scale:
+      minReplicas: 1
+      maxReplicas: 5
+    volumes:
+      - name: deal-desk-data
+        storageName: ${AZURE_FILES_DATA_STORAGE}
+        storageType: AzureFile
+      - name: deal-desk-audit
+        storageName: ${AZURE_FILES_AUDIT_STORAGE}
+        storageType: AzureFile

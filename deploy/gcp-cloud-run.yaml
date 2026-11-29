@@ -1,0 +1,100 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: real-estate-deal-desk-mcp
+  annotations:
+    run.googleapis.com/ingress: all
+    run.googleapis.com/execution-environment: gen2
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "5"
+        run.googleapis.com/container-dependencies: "{}"
+    spec:
+      containerConcurrency: 80
+      timeoutSeconds: 300
+      serviceAccountName: ${GCP_SERVICE_ACCOUNT}
+      containers:
+        - name: real-estate-deal-desk-mcp
+          image: ${CONTAINER_IMAGE}
+          ports:
+            - name: http1
+              containerPort: 8080
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
+            runAsNonRoot: true
+          resources:
+            limits:
+              cpu: "1000m"
+              memory: "2048Mi"
+          env:
+            - name: ENVIRONMENT
+              value: production
+            - name: REQUIRE_AUTH
+              value: "true"
+            - name: DB_PATH
+              value: /app/data/real_ledger.db
+            - name: AUDIT_LOG_DIR
+              value: /app/audit_logs
+            - name: GEMINI_MODEL_NAME
+              value: gemini-3.8-flash-high
+            - name: PLAN_SIGNING_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: plan-signing-secret
+                  key: latest
+            - name: MCP_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mcp-api-key
+                  key: latest
+            - name: REAL_ESTATE_DEAL_DESK_MCP_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: real-estate-deal-desk-webhook-secret
+                  key: latest
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gemini-api-key
+                  key: latest
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: database-url
+                  key: latest
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: deal-desk-data
+              mountPath: /app/data
+            - name: deal-desk-audit
+              mountPath: /app/audit_logs
+      volumes:
+        - name: deal-desk-data
+          csi:
+            driver: gcsfuse.run.googleapis.com
+            volumeAttributes:
+              bucketName: ${GCP_DATA_BUCKET}
+        - name: deal-desk-audit
+          csi:
+            driver: gcsfuse.run.googleapis.com
+            volumeAttributes:
+              bucketName: ${GCP_AUDIT_BUCKET}

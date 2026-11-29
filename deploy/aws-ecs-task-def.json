@@ -1,0 +1,84 @@
+{
+  "family": "real-estate-deal-desk-mcp",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "1024",
+  "memory": "2048",
+  "executionRoleArn": "${AWS_ECS_EXECUTION_ROLE_ARN}",
+  "taskRoleArn": "${AWS_ECS_TASK_ROLE_ARN}",
+  "containerDefinitions": [
+    {
+      "name": "real-estate-deal-desk-mcp",
+      "image": "${CONTAINER_IMAGE}",
+      "essential": true,
+      "user": "10001:10001",
+      "memory": 2048,
+      "memoryReservation": 1024,
+      "portMappings": [
+        {
+          "containerPort": 8080,
+          "hostPort": 8080,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        { "name": "ENVIRONMENT", "value": "production" },
+        { "name": "REQUIRE_AUTH", "value": "true" },
+        { "name": "PORT", "value": "8080" },
+        { "name": "DB_PATH", "value": "/app/data/real_ledger.db" },
+        { "name": "AUDIT_LOG_DIR", "value": "/app/audit_logs" },
+        { "name": "GEMINI_MODEL_NAME", "value": "gemini-3.8-flash-high" }
+      ],
+      "secrets": [
+        { "name": "PLAN_SIGNING_SECRET", "valueFrom": "${ARN_PLAN_SIGNING_SECRET}" },
+        { "name": "MCP_API_KEY", "valueFrom": "${ARN_MCP_API_KEY}" },
+        {
+          "name": "REAL_ESTATE_DEAL_DESK_MCP_WEBHOOK_SECRET",
+          "valueFrom": "${ARN_WEBHOOK_SECRET}"
+        },
+        { "name": "GEMINI_API_KEY", "valueFrom": "${ARN_GEMINI_API_KEY}" },
+        { "name": "DATABASE_URL", "valueFrom": "${ARN_DATABASE_URL}" }
+      ],
+      "mountPoints": [
+        { "sourceVolume": "deal-desk-data", "containerPath": "/app/data", "readOnly": false },
+        { "sourceVolume": "deal-desk-audit", "containerPath": "/app/audit_logs", "readOnly": false }
+      ],
+      "healthCheck": {
+        "command": [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3); urllib.request.urlopen('http://127.0.0.1:8080/ready', timeout=3)\""
+        ],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 15
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/real-estate-deal-desk-mcp",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "ecs"
+        }
+      }
+    }
+  ],
+  "volumes": [
+    {
+      "name": "deal-desk-data",
+      "efsVolumeConfiguration": {
+        "fileSystemId": "${AWS_EFS_FILE_SYSTEM_ID}",
+        "rootDirectory": "/data",
+        "transitEncryption": "ENABLED"
+      }
+    },
+    {
+      "name": "deal-desk-audit",
+      "efsVolumeConfiguration": {
+        "fileSystemId": "${AWS_EFS_FILE_SYSTEM_ID}",
+        "rootDirectory": "/audit_logs",
+        "transitEncryption": "ENABLED"
+      }
+    }
+  ]
+}

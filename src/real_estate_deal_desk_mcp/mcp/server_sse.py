@@ -169,6 +169,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def health() -> dict[str, str]:
         return {"status": "ok", "environment": active_settings.environment}
 
+    @app.get("/ready")
+    @app.get("/v1/ready")
+    async def ready(response: Response) -> dict[str, str]:
+        if app.state.drain_event.is_set():
+            response.status_code = 503
+            return {"status": "draining", "environment": active_settings.environment}
+        return {"status": "ready", "environment": active_settings.environment}
+
     @app.get("/sse")
     @app.get("/v1/sse")
     async def sse_endpoint(request: Request) -> StreamingResponse:
