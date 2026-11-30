@@ -105,7 +105,28 @@ sequenceDiagram
 
 ---
 
-## 4. Decoupled Subsystem Boundaries
+## 4. Deal Audit Lifecycle State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> INITIALIZED: "Receive DealPacket + Idempotency Key"
+    INITIALIZED --> AUDITING: "Auth & 10MB Guard Passed"
+    INITIALIZED --> FAILED: "Auth 401 / Payload > 10MB (413)"
+    AUDITING --> GUARDRAIL_CHECK: "Heuristics + 3-Tier AI Synthesis Complete"
+    AUDITING --> FAILED: "Invalid Schema / Unhandled Error"
+    GUARDRAIL_CHECK --> QUARANTINED_HITL: "Invalid Enum / Missing Rollback / Risk 4 HITL"
+    GUARDRAIL_CHECK --> REJECTED: "REJECT_UNDERWRITING_MATH (Cap < 5.5% or CoC < 7.0%)"
+    GUARDRAIL_CHECK --> APPROVED_SEALED: "Validated + PII Masked + HMAC-SHA256 Sealed"
+    QUARANTINED_HITL --> APPROVED_SEALED: "Managing Broker Sign-Off & Reseal"
+    QUARANTINED_HITL --> REJECTED: "Managing Broker Rejects Deal"
+    APPROVED_SEALED --> [*]
+    REJECTED --> [*]
+    FAILED --> [*]
+```
+
+---
+
+## 5. Decoupled Subsystem Boundaries
 
 | Subsystem | Package Path | Responsibility | Isolation Invariant |
 |---|---|---|---|
@@ -120,7 +141,7 @@ sequenceDiagram
 
 ---
 
-## 5. Multi-Cloud Deployment Portability (AWS, Azure, Google Cloud)
+## 6. Multi-Cloud Deployment Portability (AWS, Azure, Google Cloud)
 
 The system packages as a single non-root `python:3.13-slim` container (`sentinel:sentinel`, UID `10001`, $< 75\text{ MB}$ image, `2048MB` RAM hard cap):
 

@@ -41,7 +41,7 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
 - [x] **0.4 Harmonize User Requirements:** Author/update `docs/URD.md` aligning multi-model fallback, dual MCP transports, and persona workflows.
 - [x] **0.5 Harmonize System Architecture:** Author/update `docs/ARCHITECTURE.md` with revised C4 container diagrams, sequence flows, SQLite MVCC read-bypass architecture, and decoupled subsystem boundaries.
 - [x] **0.6 Master Production Backlog:** Maintain `Enterprise_Blueprint.md` as the living engineering roadmap and task checklist.
-- [x] **0.7 Centralized README Navigation Hub:** Overhaul root `README.md` to serve as the master navigation index containing working relative Markdown hyperlinks (`[Title](path/to/file.md)`) separating core architectural specifications from blueprint audit logs:
+- [x] **0.7 Centralized README Navigation Hub & `README_TEMPLATE.md` Standard:** Generate root `README.md` from `README_TEMPLATE.md` (grounded in actual `src/` modules with zero generic placeholders), including the 6-section Principal AI Architect structure (badges, problem quote, `sequenceDiagram`, numbered `0–8` Data/MCP Flow, `T001–T008` Task Summary Table, `T001` Main Orchestration diagram + walkthrough, `stateDiagram-v2`, highlights, tech stack table, specs hub, quickstart, and verification) and working relative Markdown hyperlinks (`[Title](path/to/file.md)`) separating core architectural specifications from blueprint audit logs:
   - **Core Specifications (`docs/`):**
     - `docs/URD.md`
     - `docs/PRD.md`

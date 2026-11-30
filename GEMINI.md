@@ -217,7 +217,8 @@ When resolving requirements, architectural decisions, or ambiguity, adhere to th
 
 1. `GEMINI.md` (Universal Master Handbook: Invariants, security rules, and coding standards)
 2. `Enterprise_Blueprint.md` (Master engineering backlog and phase-by-phase roadmap)
-3. Blueprint Audit & Debug Logs (`README.md`, `Blueprint_Debug_Log.md`, `AUDIT_REMEDIATION_LOG.md`)
+3. Blueprint Audit & Debug Logs (`README.md`, `README_TEMPLATE.md`, `Blueprint_Debug_Log.md`, `AUDIT_REMEDIATION_LOG.md`)
+   - **README Blueprint Standard:** Every project `README.md` MUST be generated from `README_TEMPLATE.md` (using `encoding="utf-8"`), preserving the 6-section Principal AI Architect structure (title/badges/problem quote, `sequenceDiagram`, numbered `0–8` Data/MCP Flow, `T001–T008` Task Summary Table, `T001` Main Orchestration diagram + Screen-Share Walkthrough Guide, `stateDiagram-v2`, Key Highlights, Tech Stack Rationale table, Project Structure & Specs Hub, Quickstart, and Verification), grounded in actual `src/` modules with zero generic placeholders.
 4. `modular_prompt.md` (Centralized modular prompt registry and PromptOps catalog)
 5. `docs/TRD.md` (Technical Requirements: exact schemas, state channels, cryptographic formulas, MCP contracts)
 6. `docs/PRD.md` (Product Requirements: functional capabilities, metrics, NFRs)

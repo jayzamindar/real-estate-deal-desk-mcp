@@ -10,7 +10,8 @@
 - `Blueprint_Production_Readiness_Report.md` - 8-pillar SRE production readiness report (100/100 PASS).
 - `Blueprint_Debug_Log.md` - Incident ledger and forensic loophole registry.
 - `AUDIT_REMEDIATION_LOG.md` - Chronological feature and remediation ledger.
-- `README.md` - Root navigation hub, architecture overview, and multi-cloud setup.
+- `README.md` - Root navigation hub, architecture flows, walkthroughs, and multi-cloud setup.
+- `README_TEMPLATE.md` - Reusable 6-section Principal AI Architect README blueprint template.
 - `docs/URD.md` - User personas and end-to-end deal desk workflows.
 - `docs/PRD.md` - Functional specs (FS-1..FS-8), underwriting/FEMA rules, KPIs.
 - `docs/TRD.md` - `pgvector` + SQLite WAL trade-offs, Pydantic/MCP contracts, NFRs.

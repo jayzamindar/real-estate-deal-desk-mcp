@@ -1,13 +1,176 @@
 # Real Estate Deal Desk MCP (`real-estate-deal-desk-mcp`)
 
-> **Enterprise Real Estate Deal Desk & Underwriting Audit Engine**  
-> **Runtime:** Python 3.13+ | **Transports:** `stdio` JSON-RPC 2.0 & Authenticated FastAPI `/v1/sse` | **Container:** Non-Root `python:3.13-slim` ($\le 2048\text{ MB}$ RAM)
+[![Enterprise CI & Security Gate](https://github.com/jayzamindar/real-estate-deal-desk-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/jayzamindar/real-estate-deal-desk-mcp/actions/workflows/ci.yml)
+![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-blue.svg)
+![Coverage 93.60%](https://img.shields.io/badge/coverage-93.60%25-brightgreen.svg)
+![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
+![Release v1.0.0](https://img.shields.io/badge/release-v1.0.0-informational.svg)
 
-`real-estate-deal-desk-mcp` ingests unstructured real estate deal packets (Seller Disclosures, Home Inspections, HOA Bylaws, Rent Rolls, Property Comps), runs Hybrid RAG (`PostgreSQL 16 + pgvector`) alongside deterministic financial underwriting and FEMA flood compliance rules, synthesizes structured deal briefs via a 3-tier resilient AI cascade, and enforces Human-in-the-Loop (HITL) broker quarantine with PII-masked, HMAC-SHA256-signed CRM payloads.
+> **Real estate transactions fail silently when unstructured Seller Disclosures, Home Inspections, HOA Bylaws, and Rent Rolls contradict each other—or when AI agents hallucinate underwriting math and unmasked CRM payloads.** `real-estate-deal-desk-mcp` is an enterprise-grade, dual-transport Model Context Protocol (MCP) server and deterministic deal-auditing engine that fuses Hybrid RAG (`PostgreSQL 16 + pgvector`), exact Python financial/FEMA heuristics, a 3-tier resilient AI cascade, and a zero-hallucination `GuardrailEngine` with canonical HMAC-SHA256 sealing and SQLite WAL auditability inside a non-root $\le 2048\text{ MB}$ container.
 
 ---
 
-## Navigation Hub
+## 1. System Architecture & Message Flow
+
+Every deal packet enters through an authenticated, size-bounded MCP transport (`stdio` JSON-RPC 2.0 or FastAPI `/v1/sse` + `/v1/messages`), passes through Hybrid RAG indexing and deterministic underwriting/FEMA checks, is evaluated by the 3-tier AI cascade, and is deterministically sealed by `GuardrailEngine` before persistence to the SQLite WAL + JSONL audit ledger.
+
+### 1a. Numbered End-to-End Data & MCP Flow (`0`–`8`)
+
+```mermaid
+flowchart LR
+    N0["0. MCP Client / Broker"] --> N1["1. MCP Transport & Auth + 10MB Guard"]
+    N1 --> N2["2. Deal Packet Intake & Chunking"]
+    N2 --> N3["3. Hybrid RAG pgvector + Deterministic Underwriting / Contradiction / FEMA"]
+    N3 --> N4["4. 3-Tier AI Cascade (Gemini -> OpenRouter -> Offline Heuristics)"]
+    N4 --> N5["5. GuardrailEngine (Enum, PII Mask, Deterministic Overwrite)"]
+    N5 --> N6{"6. Risk & Policy Gate"}
+    N6 -->|"Risk >= 3 Unmitigated or Risk 4 HITL"| N7["7. QUARANTINED_HITL (Managing Broker Sign-Off)"]
+    N6 -->|"Validated & Mitigated"| N8["8. APPROVED_SEALED (Canonical HMAC-SHA256 + SQLite WAL)"]
+```
+
+### 1b. Pipeline Task Summary (`T001`–`T008`)
+
+| Hop | Task ID | Task Name | Plain-English Description | Target Module (`src/real_estate_deal_desk_mcp/`) |
+|---|---|---|---|---|
+| `0–1` | `T001` | Audit Property Deal (Ingress & Auth) | Authenticate `MCP_API_KEY` via `hmac.compare_digest`, enforce 10MB streaming body limit, and dispatch JSON-RPC 2.0 call. | `mcp/server_sse.py`, `mcp/server_stdio.py`, `mcp/protocol.py` |
+| `1–2` | `T002` | Deal Packet Intake & NFKC Normalization | Validate strict Pydantic v2 `DealPacket` schema (`extra="forbid"`), normalize Unicode NFKC, and chunk packet documents. | `models/deal_packet.py`, `rag/store.py` |
+| `2–3` | `T003` | Hybrid RAG & Deterministic Heuristics | Query `pgvector` cosine + `tsvector` RRF and compute Cap Rate, CoC, PITI+HOA, contradictions, and FEMA `AE`/`VE`. | `rag/store.py`, `heuristics/engine.py`, `heuristics/underwriting.py`, `heuristics/contradiction_rules.py`, `heuristics/geo_compliance.py` |
+| `3–4` | `T004` | 3-Tier Resilient AI Synthesis | Wrap untrusted data in `<untrusted_telemetry_data>`, sanitize `responseSchema`, and cascade Gemini → OpenRouter → Offline Heuristics. | `reasoner/prompt_compiler.py`, `reasoner/client.py`, `reasoner/openrouter.py` |
+| `4–5` | `T005` | Zero-Hallucination Guardrail Overwrite | Enforce the 5-value `ActionType` Enum, mask PII, and unconditionally overwrite CRM, broker notice, and rollback payloads. | `guardrails/__init__.py`, `guardrails/crm_payload.py`, `guardrails/rollback.py` |
+| `5–6` | `T006` | Risk Scoring & Policy Gate | Score Safety Risk (`1–5`) and quarantine unallowlisted actions or Risk $\ge 3$ actions missing mandatory rollbacks. | `guardrails/risk_scorer.py`, `guardrails/quarantine.py` |
+| `6–7` | `T007` | HITL Broker Quarantine Routing | Route Risk 4 (`ESCALATE_FLOOD_ZONE_RISK` / `QUARANTINE_FOR_BROKER_REVIEW`) or unmitigated plans for Managing Broker sign-off. | `guardrails/quarantine.py`, `mcp/protocol.py` |
+| `6–8` | `T008` | Canonical HMAC Seal & SQLite WAL Commit | Seal plan with canonical JSON SHA-256 + HMAC-SHA256 ($\le 300\text{s}$ TTL) and commit via write-only `FileLock` to SQLite WAL + JSONL. | `guardrails/signing.py`, `ledger/store.py` |
+
+### 1c. `T001`: Audit Property Deal (Main Orchestration Walkthrough)
+
+`T001` (`audit_property_deal`) is the primary end-to-end orchestration path that turns raw, untrusted real estate deal documents into a cryptographically sealed, broker-ready audit decision.
+
+```mermaid
+flowchart TD
+    S1["Input & Auth Guardrails (MCP_API_KEY + <=10MB Stream)"] --> S2["Create Deal Audit ID & Normalize NFKC"]
+    S2 --> S3["Hybrid RAG (pgvector RRF) + Deterministic Heuristics (Cap Rate, CoC, FEMA)"]
+    S3 --> S4["3-Tier AI Synthesis (Gemini 3.8 Flash -> OpenRouter -> Offline Heuristics)"]
+    S4 --> S5["GuardrailEngine Overwrite (ActionType Enum, PII Mask, Rollback Check)"]
+    S5 --> S6{"Risk >= 3 Missing Rollback or Risk 4 HITL?"}
+    S6 -->|"Yes"| S7["HITL Quarantine (QUARANTINED_HITL) + Broker Escalation Notice"]
+    S6 -->|"No"| S8["Canonical HMAC-SHA256 Seal (<=300s TTL) + SQLite WAL Commit"]
+```
+
+**Screen-Share Walkthrough Guide:**
+- **Zero-Trust Ingress (`Input & Auth Guardrails`):** Blocks unauthorized callers and 10MB+ memory-exhaustion payloads at the transport edge before any document parsing or LLM tokens are spent.
+- **Deterministic Grounding (`Hybrid RAG + Heuristics`):** Guarantees financial math (Cap Rate `< 5.5%`, Cash-on-Cash `< 7.0%`), Seller Disclosure vs. Inspection roof/water/HOA contradictions, and FEMA `AE`/`VE` flood compliance are computed in exact Python—never guessed by an LLM.
+- **Resilient AI Synthesis (`3-Tier Cascade`):** Combines Gemini 3.8 Flash High deep thinking (`thinkingBudget=2048`) with automatic OpenRouter and 100% offline deterministic fallbacks so deal desks never stall during API outages or memory spikes.
+- **Zero-Hallucination Sealing (`GuardrailEngine & Ledger`):** Strips LLM-synthesized CRM/rollback payloads, masks seller/buyer PII, routes high-risk deals to Managing Broker review, and seals every decision with an anti-replay HMAC-SHA256 signature in SQLite WAL.
+
+### 1d. Deal Audit Lifecycle State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> INITIALIZED: "Receive DealPacket + Idempotency Key"
+    INITIALIZED --> AUDITING: "Auth & 10MB Guard Passed"
+    INITIALIZED --> FAILED: "Auth 401 / Payload > 10MB (413)"
+    AUDITING --> GUARDRAIL_CHECK: "Heuristics + 3-Tier AI Synthesis Complete"
+    AUDITING --> FAILED: "Invalid Schema / Unhandled Error"
+    GUARDRAIL_CHECK --> QUARANTINED_HITL: "Invalid Enum / Missing Rollback / Risk 4 HITL"
+    GUARDRAIL_CHECK --> REJECTED: "REJECT_UNDERWRITING_MATH (Cap < 5.5% or CoC < 7.0%)"
+    GUARDRAIL_CHECK --> APPROVED_SEALED: "Validated + PII Masked + HMAC-SHA256 Sealed"
+    QUARANTINED_HITL --> APPROVED_SEALED: "Managing Broker Sign-Off & Reseal"
+    QUARANTINED_HITL --> REJECTED: "Managing Broker Rejects Deal"
+    APPROVED_SEALED --> [*]
+    REJECTED --> [*]
+    FAILED --> [*]
+```
+
+### 1e. End-to-End Sequence Diagram
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Client as MCP Client / Broker UI
+    participant Transport as MCP Transport (stdio / FastAPI SSE)
+    participant Handler as MCPProtocolHandler
+    participant RAG as HybridRAGStore (pgvector + RRF)
+    participant Heuristics as DeterministicHeuristicsEngine
+    participant Reasoner as 3-Tier AI Cascade (Gemini -> OpenRouter -> Heuristics)
+    participant Guardrails as GuardrailEngine (HMAC + Quarantine)
+    participant Ledger as AuditLedgerStore (SQLite WAL + JSONL)
+
+    Client->>Transport: JSON-RPC 2.0 Request (API Key + <=10MB Stream)
+    Transport->>Transport: hmac.compare_digest() + Byte Counter Guard
+    Transport->>Handler: Dispatch Tool (ingest_deal_packet / audit_property_deal / generate_deal_brief)
+    Handler->>RAG: Chunk & Index Packet (Cosine + tsvector RRF)
+    Handler->>Heuristics: Evaluate Cap Rate, CoC, PITI+HOA, Contradictions, FEMA AE/VE
+    Handler->>Reasoner: Prompt (<untrusted_telemetry_data>) + Sanitized responseSchema
+    alt Primary (Gemini 3.8 Flash High) Fails or RAM >= 1750MB
+        Reasoner->>Reasoner: Cascade to OpenRouter (Qwen 2.5 Coder 32B) -> Offline Heuristics
+    end
+    Reasoner-->>Handler: Proposed DealBriefPlan
+    Handler->>Guardrails: Validate ActionType Enum, Risk (1-5), Rollback, NFKC & PII Masking
+    Guardrails->>Guardrails: Overwrite CRM/Broker/Rollback Templates + HMAC-SHA256 (<=300s TTL)
+    Guardrails->>Ledger: Write-Only FileLock INSERT (SQLite WAL + JSONL)
+    Ledger-->>Client: Signed DealBriefPlan + Audit Summary
+```
+
+---
+
+## 2. Key Architectural Highlights
+
+1. **Dual-Transport MCP & Streaming Defense (`mcp/`):**
+   - Exposes `stdio` JSON-RPC 2.0 (`serve-stdio`) and non-blocking FastAPI + Starlette SSE (`serve-sse` with `/health`, `/v1/health`, `/ready`, `/v1/ready`, `/sse`, `/v1/sse`, `/messages`, `/v1/messages`).
+   - Enforces timing-safe `MCP_API_KEY` verification (`hmac.compare_digest`), `SensitiveQueryParamFilter` (`?apiKey=***` log redaction), and a dual-layer **10MB (10,485,760 bytes)** fast-path + streaming chunk-counter defense returning HTTP `413` / JSON-RPC `-32600`.
+2. **Hybrid RAG & Deterministic Domain Heuristics (`rag/`, `heuristics/`):**
+   - `HybridRAGStore` combines `PostgreSQL 16 + pgvector` cosine similarity with `tsvector` full-text search via Reciprocal Rank Fusion (RRF), with in-memory fallback for zero-dependency CI.
+   - `DeterministicHeuristicsEngine` computes exact Cap Rate ($\text{NOI} / \text{Purchase Price}$), Cash-on-Cash Return, and Monthly PITI + HOA (`REJECT_UNDERWRITING_MATH` when Cap Rate $< 5.5\%$ or Cash-on-Cash $< 7.0\%$), detects cross-document contradictions (water intrusion, foundation defects, roof age delta $> 3$ years, unpermitted work, HOA rental bans), and escalates FEMA Flood Zones `AE`/`VE` (Risk Score `4`).
+3. **3-Tier Resilient AI Cascade & RAM Watchdog (`reasoner/`):**
+   - **Primary:** Google Gemini (`GEMINI_MODEL_NAME`, default `gemini-3.8-flash-high`) with `thinkingBudget=2048`, `maxOutputTokens=8192`, OpenAPI 3.0 allowlist-sanitized `responseSchema`, and exponential backoff with jitter.
+   - **Secondary:** OpenRouter (`openrouter/qwen-2.5-coder-32b-instruct`) with automatic `<think>...</think>` stripping.
+   - **Tertiary:** 100% offline `DeterministicHeuristicsEngine` triggered automatically on API outage, `CatalogNotFoundError`, or `1750MB` RAM ceiling watchdog breach.
+4. **Zero-Hallucination `GuardrailEngine` & Anti-Replay Sealing (`guardrails/`):**
+   - Strictly enforces the 5-value `ActionType` Enum (`APPROVE_DEAL_BRIEF`, `FLAG_DISCLOSURE_CONTRADICTION`, `ESCALATE_FLOOD_ZONE_RISK`, `REJECT_UNDERWRITING_MATH`, `QUARANTINE_FOR_BROKER_REVIEW`).
+   - Quarantines unknown actions (`INVALID_ACTION_ENUM_TYPE`) and Risk $\ge 3$ actions missing validated rollback steps (`MISSING_MANDATORY_ROLLBACK`).
+   - Unconditionally overwrites `crm_sync_payload`, `broker_escalation_notice`, and `rollback` with PII-masked Python templates, normalizes identifiers with Unicode NFKC, and seals plans with canonical JSON SHA-256 + HMAC-SHA256 ($\le 300\text{s}$ anti-replay TTL and idempotent deduplication).
+5. **SQLite WAL MVCC Concurrency & Observability (`ledger/`, `observability.py`):**
+   - Wraps SQLite WAL (`data/real_ledger.db`) **write mutations only** in per-operation `filelock.FileLock` offloaded via `asyncio.to_thread()`, while **reads bypass `FileLock`** using native SQLite MVCC.
+   - Enforces `PRAGMA user_version` idempotent migrations, periodic `PASSIVE` / shutdown `TRUNCATE` WAL checkpoints, size-bounded JSONL audit log rotation (`audit_logs/`), and OpenTelemetry spans/metrics.
+
+---
+
+## 3. Tech Stack & Architectural Rationale
+
+| Layer | Technology | Rationale |
+|---|---|---|
+| **Runtime & Packaging** | Python 3.13+, `pyproject.toml`, `requirements.lock` | Modern typing, `asyncio` performance, and deterministic supply-chain pinning. |
+| **Data Contracts** | Pydantic v2 (`extra="forbid"`, `frozen=True`), `pydantic-settings` | Immutable, strict schema validation across MCP, RAG, Reasoner, and Ledger boundaries. |
+| **API & MCP Transports** | `mcp`, `fastapi`, `uvicorn`, `sse-starlette`, `click` | Native `stdio` JSON-RPC 2.0 + non-blocking `/v1/sse` HTTP gateway with streaming 10MB guard. |
+| **Hybrid RAG & Ledger** | `psycopg[binary]`, `pgvector`, SQLite WAL, `filelock` | Hybrid semantic + lexical RRF search paired with zero-dependency MVCC audit persistence. |
+| **AI & HTTP Resilience** | `httpx`, Gemini `responseSchema`, OpenRouter fallback | Async timeout/retry control, Protobuf-safe schema sanitization, and 100% offline fallback. |
+| **Observability** | `opentelemetry-api`, `opentelemetry-sdk` | Four Golden Signals, trace spans, and sanitized structured JSON logs on `stderr`. |
+| **Quality & Security Gates** | `ruff`, `mypy`, `pytest`, `pytest-asyncio`, `pytest-cov`, `pytest-timeout`, `pip-audit` | Enforces formatting, strict static typing, $\ge 90\%$ coverage, 15s thread timeouts, and CVE/license/secret gates. |
+
+---
+
+## 4. Project Structure & Specifications Hub
+
+```text
+real-estate-deal-desk-mcp/
+├── src/real_estate_deal_desk_mcp/
+│   ├── cli.py                  # Click CLI (audit, serve-stdio, serve-sse)
+│   ├── config.py               # Settings, CatalogNotFoundError, fail-closed prod checks
+│   ├── observability.py        # OpenTelemetry TelemetryManager & SensitiveQueryParamFilter
+│   ├── models/                 # ActionType Enum, DealPacket, DealAction, DealBriefPlan, AuditLedgerEntry
+│   ├── rag/                    # HybridRAGStore (PostgreSQL 16 + pgvector cosine/tsvector RRF)
+│   ├── heuristics/             # Underwriting math, cross-doc contradictions, FEMA AE/VE compliance
+│   ├── reasoner/               # GeminiReasonerClient, OpenRouterFallbackClient, prompt_compiler
+│   ├── guardrails/             # Risk scorer, quarantine, PII masking, CRM/rollback overwrite, HMAC signing
+│   ├── ledger/                 # AuditLedgerStore (SQLite WAL write-only FileLock + MVCC reads + JSONL)
+│   └── mcp/                    # MCPProtocolHandler, stdio JSON-RPC 2.0, FastAPI /v1/sse server
+├── prompts/modules/            # UTF-8 PromptOps modules protected by Path.is_relative_to()
+├── config/                     # underwriting_thresholds.json deterministic rule catalog
+├── samples/                    # Bundled clean & contradiction/flood DealPacket JSON fixtures
+├── deploy/                     # AWS ECS/Fargate, Azure Container Apps, GCP Cloud Run manifests & deploy script
+├── docs/                       # URD, PRD, TRD, Architecture, Cloud Deployment, Observability, Ledger guides
+└── tests/                      # 80 unit, integration, hardening, deployment, and adversarial tests
+```
 
 ### Core Specifications (`docs/`)
 - [**User Requirements Document (`docs/URD.md`)**](docs/URD.md) — Target personas (Transaction Coordinator, Investment Underwriting Analyst, Managing Broker) and end-to-end deal packet workflows.
@@ -18,10 +181,11 @@
 - [**Monitoring & Observability (`docs/MONITORING_AND_OBSERVABILITY.md`)**](docs/MONITORING_AND_OBSERVABILITY.md) — Four Golden Signals, OpenTelemetry counters/histograms, container/WAL/JSONL thresholds, AI governance, and security alert routing.
 - [**Ephemeral Ledger & pgvector Guide (`docs/EPHEMERAL_LEDGER_AND_PGVECTOR_GUIDE.md`)**](docs/EPHEMERAL_LEDGER_AND_PGVECTOR_GUIDE.md) — Multi-cloud persistent volume sizing, managed PostgreSQL 16 `pgvector` setup, and SecOps logging advisories.
 
-### Governance & Audit Logs
+### PromptOps, Governance & Audit Logs
+- [**Modular Prompt Registry (`modular_prompt.md`)**](modular_prompt.md) — Hierarchical PromptOps index for [`prompts/modules/`](prompts/modules/deal_audit_system.md), `<untrusted_telemetry_data>` wrapping, and schema invariants.
 - [**Master Engineering Handbook (`GEMINI.md`)**](GEMINI.md) — Non-negotiable `[UNIVERSAL CORE]` security invariants and `[DOMAIN REFERENCE: REAL ESTATE DEAL DESK]` rules.
 - [**Master Production Blueprint (`Enterprise_Blueprint.md`)**](Enterprise_Blueprint.md) — 12-phase engineering roadmap, Definition of Done, and active task checklist.
-- [**Production Readiness Report (`Blueprint_Production_Readiness_Report.md`)**](Blueprint_Production_Readiness_Report.md) — 8-pillar SRE production readiness review (100/100 PASS).
+- [**Production Readiness Report (`Blueprint_Production_Readiness_Report.md`)**](Blueprint_Production_Readiness_Report.md) — 8-pillar SRE production readiness review (`100/100 PASS`).
 - [**Baseline Forensic Audit (`Blueprint_Repo_Baseline_AuditReport.md`)**](Blueprint_Repo_Baseline_AuditReport.md) — 10-dimension repository baseline evaluation and technical debt backlog.
 - [**Incident & Loophole Registry (`Blueprint_Debug_Log.md`)**](Blueprint_Debug_Log.md) — Active debugging ledger and forensic loophole defenses.
 - [**Audit & Remediation Ledger (`AUDIT_REMEDIATION_LOG.md`)**](AUDIT_REMEDIATION_LOG.md) — Chronological record of completed milestones and security remediations.
@@ -29,21 +193,7 @@
 
 ---
 
-## Architecture Overview
-
-1. **Ingress & Transport Security:** Dual-transport MCP (`stdio` JSON-RPC 2.0 and FastAPI `/v1/sse`) with constant-time `MCP_API_KEY` verification (`hmac.compare_digest`), redacted `?apiKey=***` access logs, and dual-layer **10MB (10,485,760 bytes)** streaming payload defense (HTTP 413 / JSON-RPC `-32600`).
-2. **Hybrid RAG & Deterministic Heuristics:** PostgreSQL 16 + `pgvector` (cosine + `tsvector` RRF) paired with deterministic Python engines for Cap Rate, Cash-on-Cash Return, Monthly PITI + HOA, Seller Disclosure vs. Inspection/HOA contradictions, and FEMA Flood Zone `AE`/`VE` escalation.
-3. **3-Tier AI Cascade:** Gemini 3.8 Flash High (`thinkingBudget=2048`, `maxOutputTokens=8192`, sanitized `responseSchema`) $\to$ OpenRouter (Qwen 2.5 Coder 32B with `<think>` stripping) $\to$ Offline Deterministic Heuristics.
-4. **Zero-Hallucination Guardrails & Ledger:** `GuardrailEngine` enforces the canonical `ActionType` Enum, unconditionally overwrites CRM/broker/rollback payloads with PII-masked Python templates, seals plans with canonical JSON HMAC-SHA256 ($\le 300\text{s}$ anti-replay TTL), and persists to SQLite WAL (`data/real_ledger.db`) using write-only `FileLock` + MVCC read-bypass.
-
----
-
-## Multi-Cloud Container Setup (AWS, Azure, Google Cloud)
-
-The service runs as a single non-root container (`sentinel:sentinel`, UID `10001`) within a hard **2048MB RAM** ceiling (`1750MB` watchdog fallback) and supports environment-driven deployment across:
-- **AWS ECS / Fargate:** Task memory `2048MB`, Amazon RDS for PostgreSQL 16 (`pgvector`), EFS mount for `data/real_ledger.db`, Secrets Manager for `PLAN_SIGNING_SECRET`, `MCP_API_KEY`, and `REAL_ESTATE_DEAL_DESK_MCP_WEBHOOK_SECRET`.
-- **Microsoft Azure Container Apps / AKS:** `2Gi` memory limit, Azure Database for PostgreSQL Flexible Server (`pgvector`), Azure Files volume mount, Key Vault secrets.
-- **Google Cloud Run:** `--memory 2Gi`, Cloud SQL for PostgreSQL 16 (`pgvector`), Filestore/GCS volume persistence, Secret Manager injection.
+## 5. Quickstart & Multi-Cloud Installation
 
 ### Local Environment Setup
 
@@ -61,7 +211,7 @@ Copy-Item .env.example .env
 pip install -e ".[dev]"
 ```
 
-### Quickstart CLI Verification (`samples/`)
+### Quickstart CLI & MCP Transports
 
 Run deterministic deal audits and MCP transports directly against the bundled sample packets:
 
@@ -76,3 +226,29 @@ real-estate-deal-desk-mcp audit samples/deal_packet_contradiction_flood.json --d
 real-estate-deal-desk-mcp serve-stdio
 real-estate-deal-desk-mcp serve-sse --host 127.0.0.1 --port 8080
 ```
+
+### Container & Multi-Cloud Deployment
+
+The service builds on `python:3.13-slim` as a non-root user (`sentinel:sentinel`, UID `10001`) with a **2048MB RAM** ceiling (`1750MB` watchdog fallback):
+
+```bash
+# Local container stack (API + PostgreSQL 16 pgvector)
+docker compose up --build
+```
+
+Production manifests for **AWS ECS/Fargate**, **Azure Container Apps/AKS**, and **Google Cloud Run** live under `deploy/` alongside [`deploy/real-estate-deal-desk-mcp-deploy.sh`](deploy/real-estate-deal-desk-mcp-deploy.sh).
+
+---
+
+## 6. Verification & Quality Gates
+
+Run the full CI verification suite locally before committing:
+
+```bash
+ruff check src/ tests/
+ruff format --check src/ tests/
+mypy src/
+pytest -q --tb=short --cov=src/real_estate_deal_desk_mcp --cov-report=term:skip-covered --cov-fail-under=90
+```
+
+Verified baseline: `80 passed` with `93.60%` total statement coverage (`>= 90%` gate enforced) and green `Enterprise CI & Security Gate` runs on Python `3.13` and `3.14`.
