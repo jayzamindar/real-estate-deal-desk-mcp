@@ -29,6 +29,318 @@ real-estate-deal-desk-mcp --version
 
 ---
 
+## End-to-End RAG + MCP Live Data Walkthrough (Step-by-Step)
+
+This self-contained 4-step runbook exercises the full MCP JSON-RPC 2.0 + Hybrid RAG + Deterministic Guardrail + SQLite WAL Ledger pipeline using a concrete multi-document real estate deal (`DEAL-RAG-2026-001`):
+
+- **Seller Disclosure (`seller_disclosure`):** Claims *"No roof leaks or water intrusion"* (`water_intrusion_reported: false`, `roof_age_years: 4.0`).
+- **Home Inspection (`home_inspection`):** Reports on Page 14 *"Active attic water staining and 18-year-old curling shingles"* (`water_intrusion_found: true`, `estimated_roof_age_years: 18.0`, 14-year delta `> 3.0` yr threshold).
+- **HOA Bylaws (`hoa_bylaws`):** States *"Minimum 12-month lease term; short-term rentals prohibited"* (`short_term_rental_ban: true` on an `investment` deal).
+
+> **Identifier Normalization Note:** `DealPacket` normalizes `deal_id` with Unicode NFKC + `.strip().casefold()`, so `"DEAL-RAG-2026-001"` is indexed and returned as `"deal-rag-2026-001"`.
+
+### Step A — Start the MCP SSE Server (and optional PostgreSQL 16 + `pgvector` container)
+
+Start the authenticated `/v1/sse` + `/v1/messages` server locally (or launch the full stack with `docker compose up -d` if you want the `PostgreSQL 16 + pgvector` container running alongside it):
+
+**Windows (`PowerShell`):**
+```powershell
+# Optional: start PostgreSQL 16 + pgvector + containerized MCP server
+# docker compose up -d
+
+$env:REQUIRE_AUTH = "true"
+$env:MCP_API_KEY = "demo-mcp-secret-key"
+$env:PLAN_SIGNING_SECRET = "local-demo-secret"
+real-estate-deal-desk-mcp serve-sse --host 127.0.0.1 --port 8080
+```
+
+**macOS / Linux (`bash` / `zsh`):**
+```bash
+# Optional: start PostgreSQL 16 + pgvector + containerized MCP server
+# docker compose up -d
+
+export REQUIRE_AUTH="true"
+export MCP_API_KEY="demo-mcp-secret-key"
+export PLAN_SIGNING_SECRET="local-demo-secret"
+real-estate-deal-desk-mcp serve-sse --host 127.0.0.1 --port 8080
+```
+
+Leave Terminal 1 running and open a **second terminal** for Steps B–D.
+
+### Step B — Ingest Multi-Document Deal Data via MCP (`tools/call` -> `ingest_deal_packet`)
+
+Send the multi-document `DEAL-RAG-2026-001` `DealPacket` to `POST /v1/messages` to chunk the 4 document sections (`seller_disclosure`, `home_inspection`, `hoa_bylaws`, `property_comps`) into bounded `RAGChunk` records and register the packet for audit:
+
+**Windows (`PowerShell`):**
+```powershell
+$headers = @{
+    "Authorization" = "Bearer demo-mcp-secret-key"
+    "Content-Type"  = "application/json"
+}
+
+$ingestPayload = @'
+{
+  "jsonrpc": "2.0",
+  "id": "walkthrough-ingest-1",
+  "method": "tools/call",
+  "params": {
+    "name": "ingest_deal_packet",
+    "arguments": {
+      "deal_packet": {
+        "deal_id": "DEAL-RAG-2026-001",
+        "property_address": "742 Evergreen Terrace, Austin, TX 78704",
+        "purchase_price": 500000.0,
+        "noi": 35000.0,
+        "annual_pre_tax_cash_flow": 12000.0,
+        "total_cash_invested": 125000.0,
+        "monthly_piti": 2400.0,
+        "monthly_hoa": 200.0,
+        "fema_flood_zone": "X",
+        "deal_type": "investment",
+        "seller_id": "seller-rag-101",
+        "buyer_id": "buyer-rag-202",
+        "seller_disclosure": {
+          "water_intrusion_reported": false,
+          "foundation_defects_reported": false,
+          "roof_age_years": 4.0,
+          "unpermitted_work_reported": false,
+          "notes": "No roof leaks or water intrusion."
+        },
+        "home_inspection": {
+          "water_intrusion_found": true,
+          "foundation_defects_found": false,
+          "estimated_roof_age_years": 18.0,
+          "unpermitted_work_found": false,
+          "notes": "Page 14: Active attic water staining and 18-year-old curling shingles."
+        },
+        "hoa_bylaws": {
+          "rental_ban": false,
+          "short_term_rental_ban": true,
+          "special_assessment_pending": false,
+          "notes": "Minimum 12-month lease term; short-term rentals prohibited."
+        },
+        "rent_roll": {
+          "unit_1": 3200.0
+        },
+        "property_comps": [
+          {
+            "comp_address": "746 Evergreen Terrace, Austin, TX 78704",
+            "sale_price": 510000.0,
+            "cap_rate": 0.068,
+            "distance_miles": 0.15
+          }
+        ]
+      }
+    }
+  }
+}
+'@
+
+Invoke-RestMethod -Uri "http://127.0.0.1:8080/v1/messages" -Method Post -Headers $headers -Body $ingestPayload | ConvertTo-Json -Depth 6
+```
+
+**macOS / Linux (`bash` / `zsh`):**
+```bash
+curl -s -X POST http://127.0.0.1:8080/v1/messages \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer demo-mcp-secret-key" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": "walkthrough-ingest-1",
+    "method": "tools/call",
+    "params": {
+      "name": "ingest_deal_packet",
+      "arguments": {
+        "deal_packet": {
+          "deal_id": "DEAL-RAG-2026-001",
+          "property_address": "742 Evergreen Terrace, Austin, TX 78704",
+          "purchase_price": 500000.0,
+          "noi": 35000.0,
+          "annual_pre_tax_cash_flow": 12000.0,
+          "total_cash_invested": 125000.0,
+          "monthly_piti": 2400.0,
+          "monthly_hoa": 200.0,
+          "fema_flood_zone": "X",
+          "deal_type": "investment",
+          "seller_id": "seller-rag-101",
+          "buyer_id": "buyer-rag-202",
+          "seller_disclosure": {
+            "water_intrusion_reported": false,
+            "foundation_defects_reported": false,
+            "roof_age_years": 4.0,
+            "unpermitted_work_reported": false,
+            "notes": "No roof leaks or water intrusion."
+          },
+          "home_inspection": {
+            "water_intrusion_found": true,
+            "foundation_defects_found": false,
+            "estimated_roof_age_years": 18.0,
+            "unpermitted_work_found": false,
+            "notes": "Page 14: Active attic water staining and 18-year-old curling shingles."
+          },
+          "hoa_bylaws": {
+            "rental_ban": false,
+            "short_term_rental_ban": true,
+            "special_assessment_pending": false,
+            "notes": "Minimum 12-month lease term; short-term rentals prohibited."
+          },
+          "rent_roll": {
+            "unit_1": 3200.0
+          },
+          "property_comps": [
+            {
+              "comp_address": "746 Evergreen Terrace, Austin, TX 78704",
+              "sale_price": 510000.0,
+              "cap_rate": 0.068,
+              "distance_miles": 0.15
+            }
+          ]
+        }
+      }
+    }
+  }'
+```
+
+**Expected JSON-RPC Response (`result.content[0].text` parsed):**
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "walkthrough-ingest-1",
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"deal_id\": \"deal-rag-2026-001\", \"chunks_ingested\": 4, \"doc_types\": [\"hoa_bylaws\", \"home_inspection\", \"property_comps\", \"seller_disclosure\"], \"status\": \"ingested\"}"
+      }
+    ],
+    "isError": false
+  }
+}
+```
+
+### Step C — Run Hybrid RAG + Deterministic Audit via MCP (`tools/call` -> `audit_property_deal`)
+
+Query the ingested deal (`deal-rag-2026-001`) with `dry_run: false` so `GuardrailEngine` scores risk, applies deterministic `crm_sync_payload` / `broker_escalation_notice` / `rollback` templates, signs the plan with HMAC-SHA256, and persists the audit event:
+
+**Windows (`PowerShell`):**
+```powershell
+$auditPayload = '{"jsonrpc":"2.0","id":"walkthrough-audit-2","method":"tools/call","params":{"name":"audit_property_deal","arguments":{"deal_id":"DEAL-RAG-2026-001","dry_run":false}}}'
+$auditResp = Invoke-RestMethod -Uri "http://127.0.0.1:8080/v1/messages" -Method Post -Headers $headers -Body $auditPayload
+$auditResp.result.content[0].text | ConvertFrom-Json | ConvertTo-Json -Depth 8
+```
+
+**macOS / Linux (`bash` / `zsh`):**
+```bash
+curl -s -X POST http://127.0.0.1:8080/v1/messages \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer demo-mcp-secret-key" \
+  -d '{"jsonrpc":"2.0","id":"walkthrough-audit-2","method":"tools/call","params":{"name":"audit_property_deal","arguments":{"deal_id":"DEAL-RAG-2026-001","dry_run":false}}}'
+```
+
+**Expected JSON-RPC Response Highlights (`result.content[0].text` parsed):**
+```json
+{
+  "plan_id": "<uuid-hex>",
+  "deal_id": "deal-rag-2026-001",
+  "issued_at": "2026-11-30T06:45:00Z",
+  "expires_at": "2026-11-30T06:50:00Z",
+  "engine_tier": "deterministic",
+  "underwriting_metrics": {
+    "cap_rate": 0.07,
+    "cash_on_cash_return": 0.096,
+    "monthly_carrying_cost": 2600.0,
+    "passes_cap_rate": true,
+    "passes_cash_on_cash": true
+  },
+  "actions": [
+    {
+      "action_type": "FLAG_DISCLOSURE_CONTRADICTION",
+      "risk_score": 4,
+      "rationale": "Seller disclosure omitted water intrusion found in home inspection. Roof age delta (14.0 yrs) exceeds 3.0 yr threshold. HOA bylaws prohibit rental/short-term rental for an investment deal.",
+      "citations": [
+        "seller_disclosure.water_intrusion",
+        "home_inspection.water_intrusion",
+        "seller_disclosure.roof_age",
+        "home_inspection.estimated_roof_age",
+        "hoa_bylaws.rental_restrictions"
+      ],
+      "mitigations": [
+        "Issue formal disclosure cure request to seller",
+        "Require licensed specialist re-inspection before closing"
+      ],
+      "rollback_steps": [
+        "Revert CRM deal stage to PENDING_DISCLOSURE_REVIEW",
+        "Notify buyer agent and escrow officer of hold release"
+      ],
+      "quarantined": false,
+      "quarantine_reason": null
+    }
+  ],
+  "execution_payload": {
+    "crm_sync_payload": {
+      "deal_id": "deal-rag-2026-001",
+      "target_stage": "HOLD_DISCLOSURE_AUDIT",
+      "pii_masked": true
+    },
+    "broker_escalation_notice": {
+      "deal_id": "deal-rag-2026-001",
+      "action_type": "FLAG_DISCLOSURE_CONTRADICTION",
+      "risk_score": 4,
+      "escalation_required": true,
+      "quarantined": false
+    }
+  },
+  "plan_digest": "<64-char sha256 hex>",
+  "plan_signature": "<64-char hmac-sha256 hex>"
+}
+```
+
+> **Quarantine Behavior:** Because `DeterministicHeuristicsEngine` attaches explicit `mitigations` and `rollback_steps`, `quarantined` is `false` and `crm_sync_payload.target_stage` is `"HOLD_DISCLOSURE_AUDIT"`. If an LLM-proposed Risk `>= 3` action omits mitigations/rollback (`MISSING_MANDATORY_ROLLBACK`) or proposes an unallowlisted action (`INVALID_ACTION_ENUM_TYPE`), `GuardrailEngine` sets `quarantined: true` and routes `target_stage` to `"QUARANTINED_MANUAL_REVIEW"`.
+
+### Step D — Verify Audit Persistence & Ledger Summary (`tools/call` -> `get_deal_audit_summary` & `resources/read`)
+
+Confirm the deal audit event is recorded in both the cumulative MCP ledger summary (`get_deal_audit_summary` and `dealdesk://audit/ledger`) and on disk in `data/real_ledger.db` (SQLite WAL) and `audit_logs/` (JSONL):
+
+**Windows (`PowerShell`):**
+```powershell
+# 1. MCP tools/call -> get_deal_audit_summary
+$summaryPayload = '{"jsonrpc":"2.0","id":"walkthrough-summary-3","method":"tools/call","params":{"name":"get_deal_audit_summary","arguments":{}}}'
+(Invoke-RestMethod -Uri "http://127.0.0.1:8080/v1/messages" -Method Post -Headers $headers -Body $summaryPayload).result.content[0].text
+
+# 2. MCP resources/read -> dealdesk://audit/ledger
+$resourcePayload = '{"jsonrpc":"2.0","id":"walkthrough-resource-4","method":"resources/read","params":{"uri":"dealdesk://audit/ledger"}}'
+(Invoke-RestMethod -Uri "http://127.0.0.1:8080/v1/messages" -Method Post -Headers $headers -Body $resourcePayload).result.contents[0].text
+
+# 3. Verify SQLite WAL ledger & JSONL logs on disk
+python -c "import sqlite3; c=sqlite3.connect('data/real_ledger.db'); print(c.execute('SELECT deal_id, action_type, risk_score, quarantined FROM audit_events WHERE deal_id = \"deal-rag-2026-001\"').fetchall())"
+Get-ChildItem audit_logs/
+```
+
+**macOS / Linux (`bash` / `zsh`):**
+```bash
+# 1. MCP tools/call -> get_deal_audit_summary
+curl -s -X POST http://127.0.0.1:8080/v1/messages \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer demo-mcp-secret-key" \
+  -d '{"jsonrpc":"2.0","id":"walkthrough-summary-3","method":"tools/call","params":{"name":"get_deal_audit_summary","arguments":{}}}'
+
+# 2. MCP resources/read -> dealdesk://audit/ledger
+curl -s -X POST http://127.0.0.1:8080/v1/messages \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer demo-mcp-secret-key" \
+  -d '{"jsonrpc":"2.0","id":"walkthrough-resource-4","method":"resources/read","params":{"uri":"dealdesk://audit/ledger"}}'
+
+# 3. Verify SQLite WAL ledger & JSONL logs on disk
+python3 -c "import sqlite3; c=sqlite3.connect('data/real_ledger.db'); print(c.execute('SELECT deal_id, action_type, risk_score, quarantined FROM audit_events WHERE deal_id = \"deal-rag-2026-001\"').fetchall())"
+ls -la audit_logs/
+```
+
+**Expected Output Highlights:**
+- `get_deal_audit_summary` and `dealdesk://audit/ledger` both return `flagged_count >= 1` and `total_events >= 1` (`{"total_events": 1, "quarantined_count": 0, "approved_count": 0, "rejected_count": 0, "flagged_count": 1, "escalated_count": 0}` on a fresh ledger).
+- SQLite `audit_events` contains `[('deal-rag-2026-001', 'FLAG_DISCLOSURE_CONTRADICTION', 4, 0)]`, and `audit_logs/` contains the corresponding rotated `.jsonl` audit log file.
+
+---
+
 ## Test 1 — Local CLI Dry-Run & Live Audit (Offline Deterministic Path)
 
 Verifies `real-estate-deal-desk-mcp audit` against the bundled sample packets in [`samples/`](../samples/).
