@@ -105,6 +105,39 @@ sequenceDiagram
     Ledger-->>Client: 8. <Signed Response>
 ```
 
+### 1f. Architecture & Agent Execution Graph Walkthrough (Color-Coded N-Tier HITL Governance)
+
+Every proposed action is evaluated through a sequential, fail-closed **N-Tier HITL Governance Graph** inside `GuardrailEngine` (`guardrails/risk_scorer.py`, `guardrails/quarantine.py`) so low-risk actions seal automatically while policy rejections, human-in-the-loop escalations, and malformed/unmitigated actions are cleanly isolated.
+
+```mermaid
+flowchart TD
+    G0["0. Authenticated Request (<=10MB Stream)"] --> G1["1. NFKC Normalize + Hybrid RAG + Deterministic Heuristics"]
+    G1 --> G2["2. 3-Tier AI Cascade (Primary -> Secondary -> Offline Heuristics)"]
+    G2 --> G3["3. GuardrailEngine: Score Risk (1-5) & Check ActionType Allowlist"]
+    G3 --> G4{"4. Valid Enum & Mitigated (if Risk >= 3)?"}
+    G4 -->|"5a. No: Unknown Enum / Missing Rollback"| T4["6a. Tier 4 Fail-Closed Quarantine (INVALID_ACTION_ENUM_TYPE / MISSING_MANDATORY_ROLLBACK)"]
+    G4 -->|"5b. Yes: Risk 1-2 (<Low-Risk Action>)"| T1["6b. Tier 1 Auto-Approved & HMAC-SHA256 Sealed (SQLite WAL)"]
+    G4 -->|"5c. Yes: Risk 3 (<Policy Rejection Action>)"| T2["6c. Tier 2 Automated Policy Rejection & Sealed"]
+    G4 -->|"5d. Yes: Risk 4-5 (<HITL Escalation Actions>)"| T3["6d. Tier 3 Human-in-the-Loop (HITL) Review"]
+
+    classDef tier1 fill:#1b5e20,stroke:#0d3b12,color:#ffffff,stroke-width:2px;
+    classDef tier2 fill:#0d47a1,stroke:#072a66,color:#ffffff,stroke-width:2px;
+    classDef tier3 fill:#e65100,stroke:#8f3200,color:#ffffff,stroke-width:2px;
+    classDef tier4 fill:#b71c1c,stroke:#6e1010,color:#ffffff,stroke-width:2px;
+
+    class T1 tier1;
+    class T2 tier2;
+    class T3 tier3;
+    class T4 tier4;
+```
+
+| Governance Tier | Color Badge | Risk Score & Trigger Condition | Canonical `ActionType` / Quarantine Reason | Execution & HITL Disposition |
+|---|---|---|---|---|
+| **Tier 1: Auto-Approved & Sealed** | Green (`#1b5e20`) | `Risk 1–2` (clean domain checks) | `<APPROVE_ACTION>` (`Risk 1–2`) | Deterministic template overwrite + PII mask + canonical HMAC-SHA256 seal (`<=300s` TTL) + SQLite WAL commit |
+| **Tier 2: Automated Policy Rejection** | Blue (`#0d47a1`) | `Risk 3` with validated mitigations & rollback | `<REJECT_POLICY_ACTION>` (`Risk 3`) | Deterministic rejection notice + rollback template + HMAC-SHA256 seal; no HITL override required |
+| **Tier 3: Human-in-the-Loop (HITL) Review** | Amber (`#e65100`) | `Risk 4–5` with validated mitigations & rollback | `<HITL_ESCALATION_ACTIONS>` (`Risk 4–5`) | Routed to human reviewer sign-off via escalation notice before commitment |
+| **Tier 4: Fail-Closed Quarantine** | Red (`#b71c1c`) | Unallowlisted action or `Risk >= 3` missing mitigations/rollback | `INVALID_ACTION_ENUM_TYPE`, `MISSING_MANDATORY_ROLLBACK` | `quarantined=True`; zero external mutation; sealed as quarantined audit record |
+
 ---
 
 ## 2. Key Architectural Highlights

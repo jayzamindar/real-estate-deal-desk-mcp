@@ -110,15 +110,48 @@ sequenceDiagram
     Ledger-->>Client: 10. Signed DealBriefPlan + Audit Summary
 ```
 
+### 1f. Architecture & Agent Execution Graph Walkthrough (Color-Coded N-Tier HITL Governance)
+
+Every proposed deal action is evaluated through a sequential, fail-closed **4-Tier HITL Governance Graph** inside [`GuardrailEngine`](src/real_estate_deal_desk_mcp/guardrails/__init__.py) ([`risk_scorer.py`](src/real_estate_deal_desk_mcp/guardrails/risk_scorer.py), [`quarantine.py`](src/real_estate_deal_desk_mcp/guardrails/quarantine.py)) so low-risk deals seal automatically while underwriting rejections, Managing Broker escalations, and malformed/unmitigated actions are cleanly isolated.
+
+```mermaid
+flowchart TD
+    G0["0. Authenticated MCP Request (<=10MB Stream)"] --> G1["1. NFKC Normalize + Hybrid RAG (pgvector + pypdf) + Heuristics"]
+    G1 --> G2["2. 3-Tier AI Cascade (Gemini -> OpenRouter -> Offline Heuristics)"]
+    G2 --> G3["3. GuardrailEngine: Score Risk (1-5) & Check ActionType Allowlist"]
+    G3 --> G4{"4. Valid Enum & Mitigated (if Risk >= 3)?"}
+    G4 -->|"5a. No: Unknown Enum / Missing Rollback / Empty"| T4["6a. Tier 4 Fail-Closed Quarantine (INVALID_ACTION_ENUM_TYPE / MISSING_MANDATORY_ROLLBACK)"]
+    G4 -->|"5b. Yes: Risk 1-2 (APPROVE_DEAL_BRIEF)"| T1["6b. Tier 1 Auto-Approved & HMAC-SHA256 Sealed (SQLite WAL)"]
+    G4 -->|"5c. Yes: Risk 3 (REJECT_UNDERWRITING_MATH)"| T2["6c. Tier 2 Automated Policy Rejection & Sealed (Cap < 5.5% or CoC < 7.0%)"]
+    G4 -->|"5d. Yes: Risk 4-5 (Flood / Contradiction / Broker Review)"| T3["6d. Tier 3 Managing Broker HITL Review (ESCALATE_FLOOD_ZONE_RISK / FLAG_DISCLOSURE_CONTRADICTION / QUARANTINE_FOR_BROKER_REVIEW)"]
+
+    classDef tier1 fill:#1b5e20,stroke:#0d3b12,color:#ffffff,stroke-width:2px;
+    classDef tier2 fill:#0d47a1,stroke:#072a66,color:#ffffff,stroke-width:2px;
+    classDef tier3 fill:#e65100,stroke:#8f3200,color:#ffffff,stroke-width:2px;
+    classDef tier4 fill:#b71c1c,stroke:#6e1010,color:#ffffff,stroke-width:2px;
+
+    class T1 tier1;
+    class T2 tier2;
+    class T3 tier3;
+    class T4 tier4;
+```
+
+| Governance Tier | Color Badge | Risk Score & Trigger Condition | Canonical `ActionType` / Quarantine Reason | Execution & HITL Disposition |
+|---|---|---|---|---|
+| **Tier 1: Auto-Approved & Sealed** | Green (`#1b5e20`) | `Risk 1–2` (clean underwriting, zero contradictions, non-`AE`/`VE` flood zone) | `APPROVE_DEAL_BRIEF` (`Risk 1`) | Deterministic CRM/rollback overwrite + PII mask + canonical HMAC-SHA256 seal (`<=300s` TTL) + SQLite WAL commit |
+| **Tier 2: Automated Policy Rejection** | Blue (`#0d47a1`) | `Risk 3` with validated mitigations & rollback (`Cap Rate < 5.5%` or `CoC < 7.0%`) | `REJECT_UNDERWRITING_MATH` (`Risk 3`) | Deterministic rejection notice + rollback template + HMAC-SHA256 seal; no HITL override required |
+| **Tier 3: Managing Broker HITL Review** | Amber (`#e65100`) | `Risk 4–5` with validated mitigations & rollback (FEMA `AE`/`VE`, doc mismatch, broker review) | `FLAG_DISCLOSURE_CONTRADICTION` (`4`), `ESCALATE_FLOOD_ZONE_RISK` (`4`), `QUARANTINE_FOR_BROKER_REVIEW` (`5`) | Routed to Managing Broker HITL sign-off via `broker_escalation_notice` before CRM commitment |
+| **Tier 4: Fail-Closed Quarantine** | Red (`#b71c1c`) | Unallowlisted action, `Risk >= 3` missing mitigations/rollback, or empty actions list | `INVALID_ACTION_ENUM_TYPE`, `MISSING_MANDATORY_ROLLBACK`, `EMPTY_ACTIONS_LIST` | `quarantined=True`; zero CRM mutation; sealed as quarantined audit record in SQLite WAL + JSONL |
+
 ---
 
 ## 2. Key Architectural Highlights
 
 1. **Dual-Transport MCP & Streaming Defense (`mcp/`):**
-   - Exposes `stdio` JSON-RPC 2.0 (`serve-stdio`) and non-blocking FastAPI + Starlette SSE (`serve-sse` with `/health`, `/v1/health`, `/ready`, `/v1/ready`, `/sse`, `/v1/sse`, `/messages`, `/v1/messages`).
+   - Exposes `stdio` JSON-RPC 2.0 (`serve-stdio` via `mcp`) and non-blocking FastAPI + `uvicorn` streaming SSE (`serve-sse` with `/health`, `/v1/health`, `/ready`, `/v1/ready`, `/sse`, `/v1/sse`, `/messages`, `/v1/messages` using Starlette `StreamingResponse`).
    - Enforces timing-safe `MCP_API_KEY` verification (`hmac.compare_digest`), `SensitiveQueryParamFilter` (`?apiKey=***` log redaction), and a dual-layer **10MB (10,485,760 bytes)** fast-path + streaming chunk-counter defense returning HTTP `413` / JSON-RPC `-32600`.
 2. **Hybrid RAG & Deterministic Domain Heuristics (`rag/`, `heuristics/`):**
-   - `HybridRAGStore` combines `PostgreSQL 16 + pgvector` cosine similarity with `tsvector` full-text search via Reciprocal Rank Fusion (RRF), with in-memory fallback for zero-dependency CI.
+   - `HybridRAGStore` combines `PostgreSQL 16 + pgvector` (`psycopg[binary]`, `pgvector`) cosine similarity with `tsvector` full-text search via Reciprocal Rank Fusion (RRF), plus `pypdf` PDF document extraction and an in-memory fallback for zero-dependency CI.
    - `DeterministicHeuristicsEngine` computes exact Cap Rate ($\text{NOI} / \text{Purchase Price}$), Cash-on-Cash Return, and Monthly PITI + HOA (`REJECT_UNDERWRITING_MATH` when Cap Rate $< 5.5\%$ or Cash-on-Cash $< 7.0\%$), detects cross-document contradictions (water intrusion, foundation defects, roof age delta $> 3$ years, unpermitted work, HOA rental bans), and escalates FEMA Flood Zones `AE`/`VE` (Risk Score `4`).
 3. **3-Tier Resilient AI Cascade & RAM Watchdog (`reasoner/`):**
    - **Primary:** Google Gemini (`GEMINI_MODEL_NAME`, default `gemini-3.8-flash-high`) with `thinkingBudget=2048`, `maxOutputTokens=8192`, OpenAPI 3.0 allowlist-sanitized `responseSchema`, and exponential backoff with jitter.
@@ -140,8 +173,8 @@ sequenceDiagram
 |---|---|---|
 | **Runtime & Packaging** | Python 3.13+, `pyproject.toml`, `requirements.lock` | Modern typing, `asyncio` performance, and deterministic supply-chain pinning. |
 | **Data Contracts** | Pydantic v2 (`extra="forbid"`, `frozen=True`), `pydantic-settings` | Immutable, strict schema validation across MCP, RAG, Reasoner, and Ledger boundaries. |
-| **API & MCP Transports** | `mcp`, `fastapi`, `uvicorn`, `sse-starlette`, `click` | Native `stdio` JSON-RPC 2.0 + non-blocking `/v1/sse` HTTP gateway with streaming 10MB guard. |
-| **Hybrid RAG & Ledger** | `psycopg[binary]`, `pgvector`, SQLite WAL, `filelock` | Hybrid semantic + lexical RRF search paired with zero-dependency MVCC audit persistence. |
+| **API & MCP Transports** | `mcp`, `fastapi`, `uvicorn[standard]`, `click` | Native `stdio` JSON-RPC 2.0 + non-blocking `/v1/sse` HTTP gateway (`StreamingResponse`) with streaming 10MB guard. |
+| **Hybrid RAG & Ledger** | `psycopg[binary]`, `pgvector`, `pypdf`, SQLite WAL, `filelock` | Hybrid semantic + lexical RRF search + PDF extraction paired with zero-dependency MVCC audit persistence. |
 | **AI & HTTP Resilience** | `httpx`, Gemini `responseSchema`, OpenRouter fallback | Async timeout/retry control, Protobuf-safe schema sanitization, and 100% offline fallback. |
 | **Observability** | `opentelemetry-api`, `opentelemetry-sdk` | Four Golden Signals, trace spans, and sanitized structured JSON logs on `stderr`. |
 | **Quality & Security Gates** | `ruff`, `mypy`, `pytest`, `pytest-asyncio`, `pytest-cov`, `pytest-timeout`, `pip-audit` | Enforces formatting, strict static typing, $\ge 90\%$ coverage, 15s thread timeouts, and CVE/license/secret gates. |

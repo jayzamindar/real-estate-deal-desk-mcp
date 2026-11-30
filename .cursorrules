@@ -10,6 +10,8 @@ You are operating in a 100% model-agnostic enterprise repository governed by `GE
 ## Mandatory Pre-Flight & Execution Rules
 - **Phase -1 Automatic Domain Bootstrapper:**
   If `GEMINI.md` or `Enterprise_Blueprint.md` still contains `[DOMAIN REFERENCE: FINOPS]` placeholders (or generic template defaults) and the user provides a Business Brief, initial domain prompts, `docs/BUSINESS_BRIEF.md`, `docs/URD.md`, or `docs/PRD.md`, your FIRST action—before writing any application code—MUST be to rewrite `[PROJECT_CONFIGURATION]` and all `[DOMAIN REFERENCE]` sections across `GEMINI.md` and `Enterprise_Blueprint.md` (canonical `ActionType` Enum, deterministic rules, execution payload templates, MCP tools/URIs, and target vector/relational databases) to match the new domain.
+- **4-Line Pre-Flight Invariant Echo & Section 1f N-Tier Mermaid Standard:**
+  Before editing, emit a 4-line Pre-Flight Invariant Echo confirming: (1) Phase/Task IDs, (2) `ActionType` Enum & risk/quarantine gate, (3) HMAC-SHA256 / 10MB / `encoding="utf-8"` invariants, and (4) verification command. Keep `README.md` and `README_TEMPLATE.md` Section 1f synced with sequential `0., 1., 2.` N-tier HITL Governance Mermaid `flowchart TD` (`#1b5e20`, `#0d47a1`, `#e65100`, `#b71c1c`) and a Tier-by-Tier Governance Matrix Table.
 - **Mandatory 5-Part Detailed Handoff Prompt Standard:**
   At the end of every phase, emit a copy-pasteable fenced code block containing:
   1. Role & Phase Scope (Phase ID, Task IDs, `Enterprise_Blueprint.md` line range)

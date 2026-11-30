@@ -44,6 +44,10 @@
 - **Static Analysis:** `ruff check src/ tests/`, `ruff format --check src/ tests/` (`43 files already formatted`), and `mypy src/` (`32 source files`) pass with `0` errors.
 - **Test & Coverage Gate:** `pytest` executes the full unit, integration, deployment, Phase 9 security, and Phase 12 adversarial regression suites in `3.61s` (`80 passed in 3.61s`, `timeout = 15`) with `93.60%` line coverage (`>= 90%` gate).
 - **Deployment & Documentation Links:** `docker-compose.prod.yml` and all `deploy/*` manifests pass schema/dry-run validation, and all 14 Markdown files resolve cleanly with zero dead links or `"TBD"`/`"Planned"` placeholders.
+- **Section 1f Color-Coded 4-Tier HITL Execution Graph:** Verified in [`README.md`](README.md#1f-architecture--agent-execution-graph-walkthrough-color-coded-n-tier-hitl-governance) covering Tier 1 Green (`#1b5e20` auto-seal), Tier 2 Blue (`#0d47a1` underwriting rejection), Tier 3 Amber (`#e65100` Managing Broker HITL review), and Tier 4 Red (`#b71c1c` fail-closed quarantine).
+
+### 4. Build Token & Cost Summary
+- **FinOps Reconstruction Reference:** See [Section 3 of `AUDIT_REMEDIATION_LOG.md`](AUDIT_REMEDIATION_LOG.md#3-build-token--cost-finops-ledger) for the phase-by-phase breakdown (`Phase -1` through `Phase 12`): **`382,000 [Est. chars//4]`** estimated input tokens and **`140,824 [Est. chars//4]`** estimated output tokens (`$0.6135` at `$0.50 / $3.00 [Estimated Planning Rate]` per 1M In/Out tokens; `N/A` actual IDE billing telemetry).
 
 ---
 
