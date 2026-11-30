@@ -365,7 +365,7 @@ Start a local authenticated SSE server (`REQUIRE_AUTH=true`, `MCP_API_KEY=demo-m
 ```bash
 export REQUIRE_AUTH=true
 export MCP_API_KEY="demo-mcp-secret-key"
-export PLAN_SIGNING_SECRET="demo-plan-signing-secret"
+export PLAN_SIGNING_SECRET="local-demo-secret"
 real-estate-deal-desk-mcp serve-sse --host 127.0.0.1 --port 8080
 ```
 
@@ -373,7 +373,7 @@ real-estate-deal-desk-mcp serve-sse --host 127.0.0.1 --port 8080
 ```powershell
 $env:REQUIRE_AUTH = "true"
 $env:MCP_API_KEY = "demo-mcp-secret-key"
-$env:PLAN_SIGNING_SECRET = "demo-plan-signing-secret"
+$env:PLAN_SIGNING_SECRET = "local-demo-secret"
 real-estate-deal-desk-mcp serve-sse --host 127.0.0.1 --port 8080
 ```
 
