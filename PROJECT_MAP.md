@@ -12,6 +12,7 @@
 - `AUDIT_REMEDIATION_LOG.md` - Chronological feature and remediation ledger.
 - `README.md` - Root navigation hub, architecture flows, walkthroughs, and multi-cloud setup.
 - `README_TEMPLATE.md` - Reusable 6-section Principal AI Architect README blueprint template.
+- `CHEATSHEET.md` - 45-second hook, module recall map, trade-off defenses, and 12 interview Q&As.
 - `docs/URD.md` - User personas and end-to-end deal desk workflows.
 - `docs/PRD.md` - Functional specs (FS-1..FS-8), underwriting/FEMA rules, KPIs.
 - `docs/TRD.md` - `pgvector` + SQLite WAL trade-offs, Pydantic/MCP contracts, NFRs.

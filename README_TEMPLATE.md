@@ -47,13 +47,13 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    S1["Input & Auth Guardrails (API Key + <=10MB Stream)"] --> S2["Create Audit ID & Normalize NFKC"]
-    S2 --> S3["Hybrid RAG + Deterministic Domain Heuristics"]
-    S3 --> S4["3-Tier AI Synthesis (Primary -> Secondary -> Offline)"]
-    S4 --> S5["GuardrailEngine Overwrite (ActionType Enum, PII Mask, Rollback)"]
-    S5 --> S6{"Risk >= 3 Missing Rollback or HITL?"}
-    S6 -->|"Yes"| S7["HITL Quarantine (QUARANTINED_HITL)"]
-    S6 -->|"No"| S8["Canonical HMAC-SHA256 Seal (<=300s TTL) + SQLite WAL Commit"]
+    S0["0. Input & Auth Guardrails (API Key + <=10MB Stream)"] --> S1["1. Create Audit ID & Normalize NFKC"]
+    S1 --> S2["2. Hybrid RAG + Deterministic Domain Heuristics"]
+    S2 --> S3["3. 3-Tier AI Synthesis (Primary -> Secondary -> Offline)"]
+    S3 --> S4["4. GuardrailEngine Overwrite (ActionType Enum, PII Mask, Rollback)"]
+    S4 --> S5{"5. Risk >= 3 Missing Rollback or HITL?"}
+    S5 -->|"6a. Yes"| S6["6. HITL Quarantine (QUARANTINED_HITL)"]
+    S5 -->|"6b. No"| S7["7. Canonical HMAC-SHA256 Seal (<=300s TTL) + SQLite WAL Commit"]
 ```
 
 **Screen-Share Walkthrough Guide:**
@@ -66,16 +66,16 @@ flowchart TD
 
 ```mermaid
 stateDiagram-v2
-    [*] --> INITIALIZED: "Receive Input + Idempotency Key"
-    INITIALIZED --> AUDITING: "Auth & 10MB Guard Passed"
-    INITIALIZED --> FAILED: "Auth 401 / Payload > 10MB (413)"
-    AUDITING --> GUARDRAIL_CHECK: "Heuristics + 3-Tier AI Synthesis Complete"
-    AUDITING --> FAILED: "Invalid Schema / Unhandled Error"
-    GUARDRAIL_CHECK --> QUARANTINED_HITL: "Invalid Enum / Missing Rollback / HITL Trigger"
-    GUARDRAIL_CHECK --> REJECTED: "Deterministic Policy Rejection"
-    GUARDRAIL_CHECK --> APPROVED_SEALED: "Validated + PII Masked + HMAC-SHA256 Sealed"
-    QUARANTINED_HITL --> APPROVED_SEALED: "Human Reviewer Sign-Off & Reseal"
-    QUARANTINED_HITL --> REJECTED: "Human Reviewer Rejects"
+    [*] --> INITIALIZED: "0. Receive Input + Idempotency Key"
+    INITIALIZED --> AUDITING: "1a. Auth & 10MB Guard Passed"
+    INITIALIZED --> FAILED: "1b. Auth 401 / Payload > 10MB (413)"
+    AUDITING --> GUARDRAIL_CHECK: "2a. Heuristics + 3-Tier AI Synthesis Complete"
+    AUDITING --> FAILED: "2b. Invalid Schema / Unhandled Error"
+    GUARDRAIL_CHECK --> QUARANTINED_HITL: "3a. Invalid Enum / Missing Rollback / HITL Trigger"
+    GUARDRAIL_CHECK --> REJECTED: "3b. Deterministic Policy Rejection"
+    GUARDRAIL_CHECK --> APPROVED_SEALED: "3c. Validated + PII Masked + HMAC-SHA256 Sealed"
+    QUARANTINED_HITL --> APPROVED_SEALED: "4a. Human Reviewer Sign-Off & Reseal"
+    QUARANTINED_HITL --> REJECTED: "4b. Human Reviewer Rejects"
     APPROVED_SEALED --> [*]
     REJECTED --> [*]
     FAILED --> [*]
@@ -85,7 +85,6 @@ stateDiagram-v2
 
 ```mermaid
 sequenceDiagram
-    autonumber
     participant Client as <Client / Caller>
     participant Transport as <Transport Gateway>
     participant Handler as <Protocol Handler>
@@ -95,15 +94,15 @@ sequenceDiagram
     participant Guardrails as GuardrailEngine
     participant Ledger as AuditLedgerStore
 
-    Client->>Transport: <Request (Auth + <=10MB Stream)>
-    Transport->>Handler: <Dispatch Tool / Endpoint>
-    Handler->>RAG: <Hybrid Semantic + Lexical Query>
-    Handler->>Heuristics: <Evaluate Deterministic Domain Rules>
-    Handler->>Reasoner: <Prompt + Sanitized responseSchema>
-    Reasoner-->>Handler: <Proposed Plan>
-    Handler->>Guardrails: <Validate Enum, Mask PII, Overwrite Payloads, HMAC Seal>
-    Guardrails->>Ledger: <Write-Only FileLock INSERT (SQLite WAL + JSONL)>
-    Ledger-->>Client: <Signed Response>
+    Client->>Transport: 0. <Request (Auth + <=10MB Stream)>
+    Transport->>Handler: 1. <Dispatch Tool / Endpoint>
+    Handler->>RAG: 2. <Hybrid Semantic + Lexical Query>
+    Handler->>Heuristics: 3. <Evaluate Deterministic Domain Rules>
+    Handler->>Reasoner: 4. <Prompt + Sanitized responseSchema>
+    Reasoner-->>Handler: 5. <Proposed Plan>
+    Handler->>Guardrails: 6. <Validate Enum, Mask PII, Overwrite Payloads, HMAC Seal>
+    Guardrails->>Ledger: 7. <Write-Only FileLock INSERT (SQLite WAL + JSONL)>
+    Ledger-->>Client: 8. <Signed Response>
 ```
 
 ---
@@ -156,6 +155,7 @@ sequenceDiagram
 - [**Modular Prompt Registry (`modular_prompt.md`)**](modular_prompt.md) — `<Role description>`
 - [**Master Engineering Handbook (`GEMINI.md`)**](GEMINI.md) — `<Role description>`
 - [**Master Production Blueprint (`Enterprise_Blueprint.md`)**](Enterprise_Blueprint.md) — `<Role description>`
+- [**Interview & Architecture Cheatsheet (`CHEATSHEET.md`)**](CHEATSHEET.md) — `<45-second pitch, module recall map, trade-off defenses, and Principal AI Architect Q&As>`
 - [**Compact Project Map (`PROJECT_MAP.md`)**](PROJECT_MAP.md) — `<Role description>`
 
 ---

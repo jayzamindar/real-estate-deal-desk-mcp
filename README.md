@@ -47,13 +47,13 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    S1["Input & Auth Guardrails (MCP_API_KEY + <=10MB Stream)"] --> S2["Create Deal Audit ID & Normalize NFKC"]
-    S2 --> S3["Hybrid RAG (pgvector RRF) + Deterministic Heuristics (Cap Rate, CoC, FEMA)"]
-    S3 --> S4["3-Tier AI Synthesis (Gemini 3.8 Flash -> OpenRouter -> Offline Heuristics)"]
-    S4 --> S5["GuardrailEngine Overwrite (ActionType Enum, PII Mask, Rollback Check)"]
-    S5 --> S6{"Risk >= 3 Missing Rollback or Risk 4 HITL?"}
-    S6 -->|"Yes"| S7["HITL Quarantine (QUARANTINED_HITL) + Broker Escalation Notice"]
-    S6 -->|"No"| S8["Canonical HMAC-SHA256 Seal (<=300s TTL) + SQLite WAL Commit"]
+    S0["0. Input & Auth Guardrails (MCP_API_KEY + <=10MB Stream)"] --> S1["1. Create Deal Audit ID & Normalize NFKC"]
+    S1 --> S2["2. Hybrid RAG (pgvector RRF) + Deterministic Heuristics (Cap Rate, CoC, FEMA)"]
+    S2 --> S3["3. 3-Tier AI Synthesis (Gemini 3.8 Flash -> OpenRouter -> Offline Heuristics)"]
+    S3 --> S4["4. GuardrailEngine Overwrite (ActionType Enum, PII Mask, Rollback Check)"]
+    S4 --> S5{"5. Risk >= 3 Missing Rollback or Risk 4 HITL?"}
+    S5 -->|"6a. Yes"| S6["6. HITL Quarantine (QUARANTINED_HITL) + Broker Escalation Notice"]
+    S5 -->|"6b. No"| S7["7. Canonical HMAC-SHA256 Seal (<=300s TTL) + SQLite WAL Commit"]
 ```
 
 **Screen-Share Walkthrough Guide:**
@@ -66,16 +66,16 @@ flowchart TD
 
 ```mermaid
 stateDiagram-v2
-    [*] --> INITIALIZED: "Receive DealPacket + Idempotency Key"
-    INITIALIZED --> AUDITING: "Auth & 10MB Guard Passed"
-    INITIALIZED --> FAILED: "Auth 401 / Payload > 10MB (413)"
-    AUDITING --> GUARDRAIL_CHECK: "Heuristics + 3-Tier AI Synthesis Complete"
-    AUDITING --> FAILED: "Invalid Schema / Unhandled Error"
-    GUARDRAIL_CHECK --> QUARANTINED_HITL: "Invalid Enum / Missing Rollback / Risk 4 HITL"
-    GUARDRAIL_CHECK --> REJECTED: "REJECT_UNDERWRITING_MATH (Cap < 5.5% or CoC < 7.0%)"
-    GUARDRAIL_CHECK --> APPROVED_SEALED: "Validated + PII Masked + HMAC-SHA256 Sealed"
-    QUARANTINED_HITL --> APPROVED_SEALED: "Managing Broker Sign-Off & Reseal"
-    QUARANTINED_HITL --> REJECTED: "Managing Broker Rejects Deal"
+    [*] --> INITIALIZED: "0. Receive DealPacket + Idempotency Key"
+    INITIALIZED --> AUDITING: "1a. Auth & 10MB Guard Passed"
+    INITIALIZED --> FAILED: "1b. Auth 401 / Payload > 10MB (413)"
+    AUDITING --> GUARDRAIL_CHECK: "2a. Heuristics + 3-Tier AI Synthesis Complete"
+    AUDITING --> FAILED: "2b. Invalid Schema / Unhandled Error"
+    GUARDRAIL_CHECK --> QUARANTINED_HITL: "3a. Invalid Enum / Missing Rollback / Risk 4 HITL"
+    GUARDRAIL_CHECK --> REJECTED: "3b. REJECT_UNDERWRITING_MATH (Cap < 5.5% or CoC < 7.0%)"
+    GUARDRAIL_CHECK --> APPROVED_SEALED: "3c. Validated + PII Masked + HMAC-SHA256 Sealed"
+    QUARANTINED_HITL --> APPROVED_SEALED: "4a. Managing Broker Sign-Off & Reseal"
+    QUARANTINED_HITL --> REJECTED: "4b. Managing Broker Rejects Deal"
     APPROVED_SEALED --> [*]
     REJECTED --> [*]
     FAILED --> [*]
@@ -85,7 +85,6 @@ stateDiagram-v2
 
 ```mermaid
 sequenceDiagram
-    autonumber
     participant Client as MCP Client / Broker UI
     participant Transport as MCP Transport (stdio / FastAPI SSE)
     participant Handler as MCPProtocolHandler
@@ -95,20 +94,20 @@ sequenceDiagram
     participant Guardrails as GuardrailEngine (HMAC + Quarantine)
     participant Ledger as AuditLedgerStore (SQLite WAL + JSONL)
 
-    Client->>Transport: JSON-RPC 2.0 Request (API Key + <=10MB Stream)
-    Transport->>Transport: hmac.compare_digest() + Byte Counter Guard
-    Transport->>Handler: Dispatch Tool (ingest_deal_packet / audit_property_deal / generate_deal_brief)
-    Handler->>RAG: Chunk & Index Packet (Cosine + tsvector RRF)
-    Handler->>Heuristics: Evaluate Cap Rate, CoC, PITI+HOA, Contradictions, FEMA AE/VE
-    Handler->>Reasoner: Prompt (<untrusted_telemetry_data>) + Sanitized responseSchema
-    alt Primary (Gemini 3.8 Flash High) Fails or RAM >= 1750MB
-        Reasoner->>Reasoner: Cascade to OpenRouter (Qwen 2.5 Coder 32B) -> Offline Heuristics
+    Client->>Transport: 0. JSON-RPC 2.0 Request (API Key + <=10MB Stream)
+    Transport->>Transport: 1. hmac.compare_digest() + Byte Counter Guard
+    Transport->>Handler: 2. Dispatch Tool (ingest_deal_packet / audit_property_deal / generate_deal_brief)
+    Handler->>RAG: 3. Chunk & Index Packet (Cosine + tsvector RRF)
+    Handler->>Heuristics: 4. Evaluate Cap Rate, CoC, PITI+HOA, Contradictions, FEMA AE/VE
+    Handler->>Reasoner: 5. Prompt (<untrusted_telemetry_data>) + Sanitized responseSchema
+    alt 5a. Primary (Gemini 3.8 Flash High) Fails or RAM >= 1750MB
+        Reasoner->>Reasoner: 5b. Cascade to OpenRouter (Qwen 2.5 Coder 32B) -> Offline Heuristics
     end
-    Reasoner-->>Handler: Proposed DealBriefPlan
-    Handler->>Guardrails: Validate ActionType Enum, Risk (1-5), Rollback, NFKC & PII Masking
-    Guardrails->>Guardrails: Overwrite CRM/Broker/Rollback Templates + HMAC-SHA256 (<=300s TTL)
-    Guardrails->>Ledger: Write-Only FileLock INSERT (SQLite WAL + JSONL)
-    Ledger-->>Client: Signed DealBriefPlan + Audit Summary
+    Reasoner-->>Handler: 6. Proposed DealBriefPlan
+    Handler->>Guardrails: 7. Validate ActionType Enum, Risk (1-5), Rollback, NFKC & PII Masking
+    Guardrails->>Guardrails: 8. Overwrite CRM/Broker/Rollback Templates + HMAC-SHA256 (<=300s TTL)
+    Guardrails->>Ledger: 9. Write-Only FileLock INSERT (SQLite WAL + JSONL)
+    Ledger-->>Client: 10. Signed DealBriefPlan + Audit Summary
 ```
 
 ---
@@ -189,6 +188,7 @@ real-estate-deal-desk-mcp/
 - [**Baseline Forensic Audit (`Blueprint_Repo_Baseline_AuditReport.md`)**](Blueprint_Repo_Baseline_AuditReport.md) — 10-dimension repository baseline evaluation and technical debt backlog.
 - [**Incident & Loophole Registry (`Blueprint_Debug_Log.md`)**](Blueprint_Debug_Log.md) — Active debugging ledger and forensic loophole defenses.
 - [**Audit & Remediation Ledger (`AUDIT_REMEDIATION_LOG.md`)**](AUDIT_REMEDIATION_LOG.md) — Chronological record of completed milestones and security remediations.
+- [**Interview & Architecture Cheatsheet (`CHEATSHEET.md`)**](CHEATSHEET.md) — 45-second screen-share pitch, module recall map, trade-off defenses, and 12 Principal AI Architect Q&As.
 - [**Compact Project Map (`PROJECT_MAP.md`)**](PROJECT_MAP.md) — Sub-60-line symbol and file index for targeted agent reads.
 
 ---

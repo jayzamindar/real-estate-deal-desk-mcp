@@ -42,24 +42,24 @@ flowchart TB
         OpenRouter["OpenRouter API\n(Qwen 2.5 Coder 32B Fallback)"]
     end
 
-    IDE --> Gateway
-    Portal --> Gateway
-    CLI --> PII
-    Gateway --> PII
-    PII --> RAG
-    PII --> Heuristics
-    RAG <--> PG
-    RAG --> Reasoner
-    Heuristics --> Reasoner
-    Reasoner <--> Gemini
-    Reasoner <--> OpenRouter
-    Reasoner --> Guardrail
-    Heuristics --> Guardrail
-    Guardrail --> Ledger
-    Ledger --> SQLite
-    Ledger --> JSONL
-    Gateway --> OTel
-    Guardrail --> OTel
+    IDE -->|"0. stdio JSON-RPC"| Gateway
+    Portal -->|"0. HTTPS /v1/sse"| Gateway
+    CLI -->|"0. Direct CLI"| PII
+    Gateway -->|"1. Auth + 10MB Guard"| PII
+    PII -->|"2. NFKC + PII Mask"| RAG
+    PII -->|"2. NFKC + PII Mask"| Heuristics
+    RAG <-->|"3. Cosine + tsvector RRF"| PG
+    RAG -->|"4. Grounded Context"| Reasoner
+    Heuristics -->|"4. Rules + FEMA"| Reasoner
+    Reasoner <-->|"5a. Primary LLM"| Gemini
+    Reasoner <-->|"5b. Secondary LLM"| OpenRouter
+    Reasoner -->|"6. Proposed Plan"| Guardrail
+    Heuristics -->|"6. Deterministic Flags"| Guardrail
+    Guardrail -->|"7. Sealed Plan"| Ledger
+    Ledger -->|"8a. SQLite WAL"| SQLite
+    Ledger -->|"8b. Daily JSONL"| JSONL
+    Gateway -->|"OTel Telemetry"| OTel
+    Guardrail -->|"OTel Telemetry"| OTel
 ```
 
 ---
@@ -68,7 +68,6 @@ flowchart TB
 
 ```mermaid
 sequenceDiagram
-    autonumber
     actor TC as Transaction Coordinator / Analyst
     participant GW as MCP Gateway (stdio / /v1/sse)
     participant RAG as Hybrid RAG (pgvector)
@@ -77,29 +76,29 @@ sequenceDiagram
     participant GRD as GuardrailEngine & HMAC Signer
     participant DB as SQLite WAL Ledger (real_ledger.db)
 
-    TC->>GW: audit_property_deal(deal_id, idempotency_key)
-    GW->>GW: Verify MCP_API_KEY (hmac.compare_digest) & <= 10MB body
-    GW->>DB: Check idempotency_key (MVCC Read-Bypass, no FileLock)
-    alt Cached valid plan within 300s TTL
-        DB-->>GW: Return cached signed DealBriefPlan
-        GW-->>TC: Cached DealBriefPlan
-    else New evaluation
-        GW->>RAG: Hybrid query (cosine + tsvector RRF) for Disclosures/Inspections/HOA
-        RAG-->>GW: Grounded citations (< 4,000 tokens)
-        GW->>HEU: Run Cap Rate, CoC, PITI+HOA, Roof/Water/HOA rules, FEMA AE/VE
-        HEU-->>GW: Deterministic metrics & Risk Score flags
-        GW->>LLM: Primary Gemini 3.8 Flash High (responseSchema, thinkingBudget=2048)
-        alt Gemini success
-            LLM-->>GW: Structured DealAction proposals
-        else Timeout / 429 / 503 / Validation / RAM >= 1750MB
-            LLM->>LLM: Cascade to OpenRouter (strip <think>) -> Offline Heuristics
-            LLM-->>GW: Fallback DealAction proposals
+    TC->>GW: 0. audit_property_deal(deal_id, idempotency_key)
+    GW->>GW: 1. Verify MCP_API_KEY (hmac.compare_digest) & <= 10MB body
+    GW->>DB: 2. Check idempotency_key (MVCC Read-Bypass, no FileLock)
+    alt 2a. Cached valid plan within 300s TTL
+        DB-->>GW: 2b. Return cached signed DealBriefPlan
+        GW-->>TC: 2c. Cached DealBriefPlan
+    else 3. New evaluation
+        GW->>RAG: 3a. Hybrid query (cosine + tsvector RRF) for Disclosures/Inspections/HOA
+        RAG-->>GW: 3b. Grounded citations (< 4,000 tokens)
+        GW->>HEU: 4a. Run Cap Rate, CoC, PITI+HOA, Roof/Water/HOA rules, FEMA AE/VE
+        HEU-->>GW: 4b. Deterministic metrics & Risk Score flags
+        GW->>LLM: 5a. Primary Gemini 3.8 Flash High (responseSchema, thinkingBudget=2048)
+        alt 5b. Gemini success
+            LLM-->>GW: 5c. Structured DealAction proposals
+        else 5d. Timeout / 429 / 503 / Validation / RAM >= 1750MB
+            LLM->>LLM: 5e. Cascade to OpenRouter (strip <think>) -> Offline Heuristics
+            LLM-->>GW: 5f. Fallback DealAction proposals
         end
-        GW->>GRD: Validate ActionType Enum & Risk >= 3 Rollbacks
-        GRD->>GRD: Unconditionally overwrite crm_sync_payload, broker_escalation_notice, rollback (PII masked)
-        GRD->>GRD: Seal canonical JSON with HMAC-SHA256 (TTL <= 300s)
-        GRD->>DB: asyncio.to_thread(FileLock write) -> real_ledger.db + audit_logs/*.jsonl
-        GRD-->>TC: Signed DealBriefPlan (quarantined=True if Risk >= 3 missing rollback or Risk 4 HITL)
+        GW->>GRD: 6. Validate ActionType Enum & Risk >= 3 Rollbacks
+        GRD->>GRD: 7. Unconditionally overwrite crm_sync_payload, broker_escalation_notice, rollback (PII masked)
+        GRD->>GRD: 8. Seal canonical JSON with HMAC-SHA256 (TTL <= 300s)
+        GRD->>DB: 9. asyncio.to_thread(FileLock write) -> real_ledger.db + audit_logs/*.jsonl
+        GRD-->>TC: 10. Signed DealBriefPlan (quarantined=True if Risk >= 3 missing rollback or Risk 4 HITL)
     end
 ```
 
@@ -109,16 +108,16 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> INITIALIZED: "Receive DealPacket + Idempotency Key"
-    INITIALIZED --> AUDITING: "Auth & 10MB Guard Passed"
-    INITIALIZED --> FAILED: "Auth 401 / Payload > 10MB (413)"
-    AUDITING --> GUARDRAIL_CHECK: "Heuristics + 3-Tier AI Synthesis Complete"
-    AUDITING --> FAILED: "Invalid Schema / Unhandled Error"
-    GUARDRAIL_CHECK --> QUARANTINED_HITL: "Invalid Enum / Missing Rollback / Risk 4 HITL"
-    GUARDRAIL_CHECK --> REJECTED: "REJECT_UNDERWRITING_MATH (Cap < 5.5% or CoC < 7.0%)"
-    GUARDRAIL_CHECK --> APPROVED_SEALED: "Validated + PII Masked + HMAC-SHA256 Sealed"
-    QUARANTINED_HITL --> APPROVED_SEALED: "Managing Broker Sign-Off & Reseal"
-    QUARANTINED_HITL --> REJECTED: "Managing Broker Rejects Deal"
+    [*] --> INITIALIZED: "0. Receive DealPacket + Idempotency Key"
+    INITIALIZED --> AUDITING: "1a. Auth & 10MB Guard Passed"
+    INITIALIZED --> FAILED: "1b. Auth 401 / Payload > 10MB (413)"
+    AUDITING --> GUARDRAIL_CHECK: "2a. Heuristics + 3-Tier AI Synthesis Complete"
+    AUDITING --> FAILED: "2b. Invalid Schema / Unhandled Error"
+    GUARDRAIL_CHECK --> QUARANTINED_HITL: "3a. Invalid Enum / Missing Rollback / Risk 4 HITL"
+    GUARDRAIL_CHECK --> REJECTED: "3b. REJECT_UNDERWRITING_MATH (Cap < 5.5% or CoC < 7.0%)"
+    GUARDRAIL_CHECK --> APPROVED_SEALED: "3c. Validated + PII Masked + HMAC-SHA256 Sealed"
+    QUARANTINED_HITL --> APPROVED_SEALED: "4a. Managing Broker Sign-Off & Reseal"
+    QUARANTINED_HITL --> REJECTED: "4b. Managing Broker Rejects Deal"
     APPROVED_SEALED --> [*]
     REJECTED --> [*]
     FAILED --> [*]

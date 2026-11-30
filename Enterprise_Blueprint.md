@@ -41,7 +41,7 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
 - [x] **0.4 Harmonize User Requirements:** Author/update `docs/URD.md` aligning multi-model fallback, dual MCP transports, and persona workflows.
 - [x] **0.5 Harmonize System Architecture:** Author/update `docs/ARCHITECTURE.md` with revised C4 container diagrams, sequence flows, SQLite MVCC read-bypass architecture, and decoupled subsystem boundaries.
 - [x] **0.6 Master Production Backlog:** Maintain `Enterprise_Blueprint.md` as the living engineering roadmap and task checklist.
-- [x] **0.7 Centralized README Navigation Hub & `README_TEMPLATE.md` Standard:** Generate root `README.md` from `README_TEMPLATE.md` (grounded in actual `src/` modules with zero generic placeholders), including the 6-section Principal AI Architect structure (badges, problem quote, `sequenceDiagram`, numbered `0–8` Data/MCP Flow, `T001–T008` Task Summary Table, `T001` Main Orchestration diagram + walkthrough, `stateDiagram-v2`, highlights, tech stack table, specs hub, quickstart, and verification) and working relative Markdown hyperlinks (`[Title](path/to/file.md)`) separating core architectural specifications from blueprint audit logs:
+- [x] **0.7 Centralized README Navigation Hub, `README_TEMPLATE.md` & `CHEATSHEET.md` Standard:** Generate root `README.md` from `README_TEMPLATE.md` (grounded in actual `src/` modules with zero generic placeholders), enforce sequential `0., 1., 2., 3...` step numbering on all Mermaid diagrams, generate a domain-specific `CHEATSHEET.md` (45-second hook, module recall map, trade-off defenses, and 12 Principal AI Architect Q&As), and maintain working relative Markdown hyperlinks (`[Title](path/to/file.md)`) separating core architectural specifications from blueprint audit logs:
   - **Core Specifications (`docs/`):**
     - `docs/URD.md`
     - `docs/PRD.md`
@@ -262,7 +262,7 @@ Every phase in this blueprint must satisfy the following **Definition of Done (D
   - Implement the code or schema fix to resolve the edge case.
   - Verify that the test passes and add it permanently to the regression test suite.
 - [x] **12.4 Final Release Sign-Off:** Execute the complete test suite, verify zero open vulnerabilities, and sign off on the production release.
-- [x] **12.5 Post-Build Cross-Document Synchronization & Release Tagging:** Execute full synchronization of `README.md` (with clear document role descriptions and verified relative links), `PROJECT_MAP.md`, `AUDIT_REMEDIATION_LOG.md`, `docs/ARCHITECTURE.md`, `docs/TRD.md`, `docs/PRD.md`, `docs/URD.md`, `modular_prompt.md`, and `Blueprint_*.md` against actual shipped code, schemas, and test metrics—with zero dead links and zero "TBD" / "Planned" placeholders—before tagging `v1.0.0`.
+- [x] **12.5 Post-Build Cross-Document Synchronization & Release Tagging:** Execute full synchronization of `README.md` (with clear document role descriptions, sequentially numbered `0, 1, 2...` Mermaid diagrams, and verified relative links), `CHEATSHEET.md` (synced with final modules, trade-offs, and verified metrics), `PROJECT_MAP.md`, `AUDIT_REMEDIATION_LOG.md`, `docs/ARCHITECTURE.md`, `docs/TRD.md`, `docs/PRD.md`, `docs/URD.md`, `modular_prompt.md`, and `Blueprint_*.md` against actual shipped code, schemas, and test metrics—with zero dead links and zero "TBD" / "Planned" placeholders—before tagging `v1.0.0`.
 
 ---
 
