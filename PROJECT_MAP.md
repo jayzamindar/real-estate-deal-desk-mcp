@@ -20,6 +20,7 @@
 - `docs/Cloud_Deployment_Guide.md` - AWS/Azure/GCP deployment, IAM, OIDC CI/CD, and rollback runbooks.
 - `docs/MONITORING_AND_OBSERVABILITY.md` - Golden Signals, OTel metrics, thresholds, and alert routing.
 - `docs/EPHEMERAL_LEDGER_AND_PGVECTOR_GUIDE.md` - Multi-cloud persistent volume & managed `pgvector` guide.
+- [Manual Testing & Demo Runbook](docs/MANUAL_TESTING_GUIDE.md) - Step-by-step CLI, RAG, `/v1/sse`, and `stdio` manual test runbook.
 - `pyproject.toml` / `requirements.lock` / `.env.example` / `config/underwriting_thresholds.json` - Packaging, deps, env, thresholds catalog.
 - `.github/workflows/ci.yml` / `Dockerfile` / `.dockerignore` / `docker-compose.yml` / `docker-compose.prod.yml` - CI gates & non-root container stack.
 - `deploy/` - Multi-cloud manifests (`aws-ecs-task-def.json`, `azure-container-app.yaml`, `gcp-cloud-run.yaml`) & `real-estate-deal-desk-mcp-deploy.sh`.

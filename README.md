@@ -212,6 +212,7 @@ real-estate-deal-desk-mcp/
 - [**Multi-Cloud Deployment Guide (`docs/Cloud_Deployment_Guide.md`)**](docs/Cloud_Deployment_Guide.md) — End-to-end AWS ECS/Fargate, Azure Container Apps/AKS, and Google Cloud Run deployment, IAM, OIDC CI/CD, and rollback runbooks.
 - [**Monitoring & Observability (`docs/MONITORING_AND_OBSERVABILITY.md`)**](docs/MONITORING_AND_OBSERVABILITY.md) — Four Golden Signals, OpenTelemetry counters/histograms, container/WAL/JSONL thresholds, AI governance, and security alert routing.
 - [**Ephemeral Ledger & pgvector Guide (`docs/EPHEMERAL_LEDGER_AND_PGVECTOR_GUIDE.md`)**](docs/EPHEMERAL_LEDGER_AND_PGVECTOR_GUIDE.md) — Multi-cloud persistent volume sizing, managed PostgreSQL 16 `pgvector` setup, and SecOps logging advisories.
+- [**Manual Testing & Demo Runbook (`docs/MANUAL_TESTING_GUIDE.md`)**](docs/MANUAL_TESTING_GUIDE.md) — Copy-pasteable CLI, underwriting math, Hybrid RAG (`pgvector`), `/v1/sse` auth/413 guardrails, and `stdio` JSON-RPC 2.0 manual test runbook.
 
 ### PromptOps, Governance & Audit Logs
 - [**Modular Prompt Registry (`modular_prompt.md`)**](modular_prompt.md) — Hierarchical PromptOps index for [`prompts/modules/`](prompts/modules/deal_audit_system.md), `<untrusted_telemetry_data>` wrapping, and schema invariants.
